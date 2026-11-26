@@ -53,6 +53,26 @@ loudness-normalized (SFX −16 LUFS / music −18 LUFS / ambience −30 LUFS, TP
 ### music/jazz_evening (120s)
 - prompt: `late evening jazz: mellow saxophone over slow piano trio, smoky intimate nighttime mood, relaxed and sophisticated, no vocals, loopable`
 
+## Integration design — how this bank is meant to be played
+
+**Beds follow place and time.** Three beds crossfade by camera/location and
+time-of-day: `cafe_day_bed` (interior daytime — espresso machine presence),
+`street_exterior_bed` (outside on the street), `evening_jazzbar_bed` (after
+dark). `jazz_lunch` is the one generated jazz loop (lunchtime energy) —
+morning/evening jazz remain ungenerated, see the gap note below.
+
+**`gossip_swell` is the signature.** Word-of-mouth is literally grunds' core
+mechanic — when gossip spreads between patrons or a rumor jumps tables, this
+murmur-swell plays. It should become the sound players associate with
+information moving through the café. Quiet, but unmistakable once learned.
+
+**One-shots tie to café sim events**: `espresso_pull`/`grinder`/`steam_wand`
+per drink order (they *are* the café working), `cup_clink` on service,
+`till_register` on payment, `doorbell` on customer entry/exit,
+`pour_water` for filter drinks. Density of these one-shots is the busyness of
+the café made audible — quiet morning vs rush should differ mostly through
+one-shot density, not the bed.
+
 ## Provenance & license
 
 - Generated 2026-11-26 under the Sonilo Pro trial on the papaandthejimjams@gmail.com account.
