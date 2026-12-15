@@ -120,6 +120,20 @@
 - Not yet traced: city.ts SandBase calls, LLM surfaces that don't route
   through openai.chat/nebius.chat.
 
+## Supermemory patron memory (Build Break partner, Dec 15)
+
+- `convex/supermemory.ts` — `recall`/`remember` actions over
+  `api.supermemory.ai` (`/ns/{namespace}/search|document`, Bearer
+  `SUPERMEMORY_API_KEY`). One namespace per patron
+  (`grunds-patron-<hash(name)>`) — strict isolation is the product's core
+  guarantee. Both surfaces are `gen_ai.execute_tool` traced.
+- Wired into `nebius.regularGossipNebius`: recalled memories are folded
+  into the prompt ("Things you remember from before:"), and fresh
+  non-fallback lines are written back as memories. Cached/fallback
+  results don't write.
+- Key-gated: unset = `[]`/`{stored:false}` no-ops, zero cost, game
+  unchanged. Needs a key from console.supermemory.ai/keys to activate.
+
 ## Polyfork assets
 - `tools/vendor-polyfork.mjs` vendors free Polyfork GLBs into
   `web/assets/polyfork/` + regenerates `web/js/polyforkManifest.js`

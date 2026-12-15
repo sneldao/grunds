@@ -20,6 +20,16 @@
 
 ## Log
 
+### 2026-12-15 - Supermemory patron memory (Build Break partner)
+
+- `convex/supermemory.ts`: `recall`/`remember` actions over the
+  Supermemory v5 API — one isolated namespace per patron
+  (`grunds-patron-<hash(name)>`). Wired into `regularGossipNebius`:
+  recalled memories fold into the prompt and fresh lines are written
+  back, so regulars genuinely remember what they've said. Both calls
+  emit `gen_ai.execute_tool` spans. Env-gated on `SUPERMEMORY_API_KEY`;
+  unset = clean no-op (verified on dev).
+
 ### 2026-12-15 - Sentry live on dev + prod; envelope byte-length fix
 
 - Created Sentry project `grunds` (org `tynf`, Node.js platform) and set

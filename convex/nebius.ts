@@ -153,13 +153,33 @@ export const regularGossipNebius = action({
   },
   handler: async (ctx, args): Promise<NebiusInferenceResult> => {
     const templated = `${args.name}: ${args.context}`;
-    return await cachedNebiusChat(
+    // Patron memory (Supermemory, Build Break partner): recall what this
+    // regular remembers, fold it into the prompt, and write fresh lines
+    // back — a regular genuinely remembers what they've said before.
+    // No-op without SUPERMEMORY_API_KEY; failures never break the line.
+    const memories = await ctx.runAction(api.supermemory.recall, {
+      name: args.name,
+      query: args.context,
+      limit: 3,
+    });
+    const memoryBlock = memories.length
+      ? `\n\nThings you remember from before: ${memories.map((m) => `- ${m}`).join("; ")}.`
+      : "";
+    const result = await cachedNebiusChat(
       ctx,
       `nebius:gossip:v1:${hashKey(`${args.name}|${args.cohort}|${args.context}`)}`,
-      `You are ${args.name}, a regular in a London specialty café (${args.cohort}). React to this current district situation: "${args.context}". Return one short, punchy sentence under 14 words. No quotes, no emoji.`,
+      `You are ${args.name}, a regular in a London specialty café (${args.cohort}). React to this current district situation: "${args.context}".${memoryBlock} Return one short, punchy sentence under 14 words. No quotes, no emoji.`,
       40,
       templated,
       args.force ?? false,
     );
+    if (!result.cached && !result.fallback && result.text && result.text !== templated) {
+      await ctx.runAction(api.supermemory.remember, {
+        name: args.name,
+        content: `${args.name} (${args.cohort}) reacting to "${args.context}": "${result.text}"`,
+        id: `gossip-${hashKey(`${args.name}|${args.context}|${result.text}`)}`,
+      });
+    }
+    return result;
   },
 });
