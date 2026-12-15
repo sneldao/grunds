@@ -28,11 +28,18 @@ function parseDsn(dsn: string | undefined): ParsedDsn | null {
   }
 }
 
-const dsn = parseDsn(process.env.SENTRY_DSN);
-const ENVIRONMENT = process.env.SENTRY_ENVIRONMENT ?? "production";
+// Parsed lazily per call — Convex isolates can stay warm across env-var
+// changes, so a module-level parse would pin a stale (or missing) DSN.
+function dsn(): ParsedDsn | null {
+  return parseDsn(process.env.SENTRY_DSN);
+}
+
+function environment(): string {
+  return process.env.SENTRY_ENVIRONMENT ?? "production";
+}
 
 export function sentryEnabled(): boolean {
-  return dsn !== null;
+  return dsn() !== null;
 }
 
 function hex(bytes: number): string {
@@ -159,8 +166,8 @@ function buildEnvelope(
     start_timestamp: start,
     timestamp: end,
     level: ok ? "info" : "error",
-    environment: ENVIRONMENT,
-    tags: { environment: ENVIRONMENT, "gen_ai.provider.name": span.provider },
+    environment: environment(),
+    tags: { environment: environment(), "gen_ai.provider.name": span.provider },
     sdk: { name: "sentry.javascript.convex", version: "1.0.0" },
     contexts: {
       trace: {
@@ -198,18 +205,23 @@ function buildEnvelope(
 
   const payload = JSON.stringify(transaction);
   const header = JSON.stringify({ event_id: ids.eventId, sent_at: new Date().toISOString() });
-  const itemHeader = JSON.stringify({ type: "transaction", length: payload.length });
+  // Envelope item length is in BYTES — payload.length counts UTF-16 units
+  // and under-counts non-ASCII (em-dashes, LLM curly quotes), which makes
+  // the relay report "missing newline after header or payload".
+  const byteLen = new TextEncoder().encode(payload).length;
+  const itemHeader = JSON.stringify({ type: "transaction", length: byteLen });
   return `${header}\n${itemHeader}\n${payload}\n`;
 }
 
 async function sendEnvelope(body: string): Promise<void> {
-  if (!dsn) return;
-  const url = `https://${dsn.host}/api/${dsn.projectId}/envelope/`;
+  const d = dsn();
+  if (!d) return;
+  const url = `https://${d.host}/api/${d.projectId}/envelope/`;
   await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-sentry-envelope",
-      "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=grunds-convex/1.0, sentry_key=${dsn.key}`,
+      "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=grunds-convex/1.0, sentry_key=${d.key}`,
     },
     body,
   });
@@ -223,7 +235,7 @@ interface TraceCore<T> {
 }
 
 async function traceCore<T>(core: TraceCore<T>): Promise<T> {
-  if (!dsn) return core.fn();
+  if (!dsn()) return core.fn();
 
   const ids = {
     traceId: hex(16),

@@ -36,11 +36,13 @@ Gaps before submitting:
 
 - Victoria VR entry is closed — confirm nothing in the repo/submission
   materials still references it as pending.
-- ~~Add 1–2 more partner integrations~~ — **Sentry tracing landed Dec 15**
-  (`convex/sentryEnvelope.ts` + instrumented `openai.chat`/`nebius.chat`,
-  env-gated on `SENTRY_DSN`; see AGENTS.md "Sentry agent tracing"). Still
-  needs a Sentry project + DSN set on prod, and one more partner
-  (Composio/Mastra) for a fuller stack story.
+- ~~Add 1–2 more partner integrations~~ — **Sentry tracing is LIVE on
+  prod (Dec 15)**: project `grunds` under org `tynf`, `SENTRY_DSN` set on
+  both deployments, spans verified in Sentry → Explore → Agents
+  (`gen_ai.chat` per provider attempt + `gen_ai.execute_tool` for
+  firecrawl/linkup/mint/tripo/rodin; see AGENTS.md "Sentry agent
+  tracing"). Still needs one more partner (Composio/Mastra) for a fuller
+  stack story.
 - README notes recent surface/lighting changes were **not yet deployed** —
   verify production state before submitting a live URL.
 - Keep `hackathon.md` updated per the Build Break skill.

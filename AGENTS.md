@@ -108,6 +108,15 @@
   (`gen_ai.tool.name/call.arguments/call.result`). Wired into
   firecrawl.search + linkup.search ("Exchange news wire"/"research desk"
   agents) and mint/tripo/rodin generate ("Generative district").
+- Verified live (Dec 15): Sentry project `grunds` under org `tynf`, DSN
+  set on dev (`SENTRY_ENVIRONMENT=development`) and prod (`production`).
+  Spans confirmed in Sentry → Explore → Agents (LLM Calls + Tool Calls
+  tabs): `gen_ai.chat` per provider attempt incl. OpenAI-primary error
+  spans, `gen_ai.execute_tool` for firecrawl/linkup/mint/tripo/rodin.
+- Gotcha fixed: envelope item `length` must be UTF-8 BYTES, not
+  `payload.length` (UTF-16 units) — non-ASCII prompts/outputs made the
+  relay 400 with "missing newline after header or payload". Also parse
+  the DSN lazily per call; Convex isolates stay warm across env changes.
 - Not yet traced: city.ts SandBase calls, LLM surfaces that don't route
   through openai.chat/nebius.chat.
 

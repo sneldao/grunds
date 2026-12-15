@@ -20,6 +20,20 @@
 
 ## Log
 
+### 2026-12-15 - Sentry live on dev + prod; envelope byte-length fix
+
+- Created Sentry project `grunds` (org `tynf`, Node.js platform) and set
+  `SENTRY_DSN`/`SENTRY_ENVIRONMENT` on both Convex deployments; prod
+  functions deployed. Verified end-to-end in Sentry → Explore → Agents:
+  `gen_ai.chat` spans per provider attempt (OpenAI primary error →
+  Venice fallback success is visible as paired traces) and
+  `gen_ai.execute_tool` spans for firecrawl/linkup searches.
+- Fixed a real ingestion bug: the envelope item `length` must be UTF-8
+  bytes, not JS string length — non-ASCII prompts made the relay reject
+  chat envelopes ("missing newline after header or payload") while
+  ASCII-only tool envelopes passed. DSN parsing is now lazy per call so
+  warm isolates can't pin a stale env.
+
 ### 2026-12-15 - gen_ai.execute_tool spans for search + 3D generation
 
 - `traceToolCall` added to `sentryEnvelope.ts` (same envelope transport,
