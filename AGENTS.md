@@ -120,6 +120,12 @@
 - city.ts `askSandBase` is traced too (`sandbase.chat`, "City remix"
   agent) — every LLM surface now emits `gen_ai.chat`. Full partner/agent
   map in `docs/agent-pipeline.md`.
+- Builder chain reality check (Dec 16): describe chain is Rodin → Meshy →
+  Tripo but only **Tripo is live** — Rodin key is valid (15 credits) yet
+  the account has no API subscription (`API_NO_ACTIVE_SUBSCRIPTION`;
+  API access needs the $24/mo Business plan, verified in console), and
+  Meshy's free plan blocks task creation. Both legs stay armed and
+  degrade cleanly; activating either is an env/plan change, not code.
 - Provider chain (Dec 16): `openai.chat` tries OpenAI → Venice →
   SandBase (`SANDBASE_API_KEY`, `deepseek/deepseek-v4.1-flash`) →
   OpenRouter (`OPENROUTER_API_KEY`, `:free` models only — currently
