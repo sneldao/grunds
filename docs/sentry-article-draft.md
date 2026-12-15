@@ -44,6 +44,8 @@ the prose path as a five-deep fallback chain in an afternoon:
 Nebius → OpenAI → Venice → SandBase → OpenRouter(:free only)
 ```
 
+![Sentry LLM Calls table — every provider attempt is its own traced call, with model, tokens, latency and cost](article-shots/zoom/sentry-llm-table.png)
+
 The last leg costs literally $0 — `nvidia/nemotron-3-ultra-550b-a55b:free`
 on OpenRouter — and it's a reasoning model, which introduced a bug I'd
 never have found without watching token counts: at the callers' 40–220
@@ -83,6 +85,8 @@ arguments, and result. Grouped by agent name, the district reads like an
 org chart — "Exchange news wire", "Exchange research desk", "Generative
 district", "City remix", and one agent per patron regular.
 
+![Sentry Agents dashboard — Estimated Cost, Tool Calls and Agent Runs widgets across the whole district](article-shots/zoom/sentry-widgets.png)
+
 The numbers that surprised me:
 
 - Venice served a gossip line for **~$0.000066** — two hundredths of a cent.
@@ -94,13 +98,13 @@ The numbers that surprised me:
   arguments and scraped results, so a bad market-deck line is traceable to
   the exact query that fed it.
 
-![Sentry Agents dashboard — Estimated Cost $0.00141 across venice-uncensored and nvidia/nemotron free-tier models](article-shots/sentry-agents-overview.png)
+![Sentry Traces table — tripo.generate, rodin.generate and the other agent runs, with error, LLM-call, tool-call and cost columns](article-shots/zoom/sentry-traces-table.png)
 
-![Sentry LLM Calls table — the Roaster's Letter served by nvidia/nemotron-3-ultra-550b-a55b:free at $0 cost](article-shots/sentry-llm-calls.png)
+And a single tool call expands into its full argument list — this one is
+the generative district turning a player's stand description into a 3D
+model request:
 
-![Sentry Traces table — tripo.generate, rodin.generate and other agent runs with error/LLM/tool call counts](article-shots/sentry-traces.png)
-
-![Sentry Tool Calls widget — supermemory.search, firecrawl.search, supermemory.remember across patron agents](article-shots/sentry-tool-calls.png)
+![Sentry trace detail — a gen_ai.execute_tool span showing the rodin.generate prompt arguments and duration](article-shots/zoom/sentry-tool-trace.png)
 
 ## The honest costs
 
@@ -120,19 +124,18 @@ earlier it pays.
 
 ## See it fail (gracefully)
 
-The game is live at https://grunds.trustfall.xyz — describe a stand and
-watch the generative district work; the patron gossip and roaster's letter
-are the traced agent surfaces. Repo:
-https://github.com/sneldao/grunds (`convex/sentryEnvelope.ts` is the whole
-transport; `convex/openai.ts` is the five-deep chain).
+The game is live at https://grunds.trustfall.xyz. You sign a pitch licence,
+describe a stand, and the generative district builds it while the traced
+agents keep the street alive:
 
-![Grunds title screen — "A café to make your own. Five days to find your feet on the street."](article-shots/game-title.png)
+![Grunds pitch licence — "ONE WEEK, ONE STAND" onboarding card](article-shots/zoom/game-pitch-card.png)
 
-![The Pitch Licence onboarding — "ONE WEEK, ONE STAND"](article-shots/game-pitch-licence.png)
+![Soft opening — the generated stand "THE CORNER CUP" with Ruth running the bar](article-shots/zoom/game-softopen-card.png)
 
-![Soft opening — the generated stand "THE CORNER CUP" with Ruth running the bar](article-shots/game-soft-opening.png)
+![Gameplay — the morning brief, till running, regulars filing in](article-shots/zoom/game-street.png)
 
-![Gameplay — the morning brief, till at £85.00, regulars filing in](article-shots/game-gameplay.png)
+Repo: https://github.com/sneldao/grunds (`convex/sentryEnvelope.ts` is the
+whole transport; `convex/openai.ts` is the five-deep chain).
 
 This is my entry for the Sentry Agent Tracing Challenge — the tracing
 surfaced a real multi-provider outage, the spans documented the fix, and
