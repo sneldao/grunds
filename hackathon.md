@@ -1,9 +1,11 @@
 # Hackathon log
 
 - **Project:** Grunds
-- **Event:** Victoria VR AI Builder Hackathon 2026 — deadline Nov 11
-  16:30 CEST; repo + hosted demo + <3 min video + description; see
-  SUBMISSION.md, final-day plan in PLAN.md.
+- **Event:** Build Break (buildbreak.sh, Convex × 12 partners —
+  Week 1 closes Sun 2026-12-20, final Fri 2027-01-15); Chroma
+  (due 2027-01-07); Meshy Z-Axis Awards (due 2027-01-24); Sentry
+  Agent Tracing Challenge DEV.to post (due 2026-12-27 — published).
+  Earlier: Victoria VR AI Builder Hackathon 2026 (closed Nov 11).
 - **What it does:** A live 3D coffee-district economy game where players run café stands and patron cohorts with persistent memory buy on price, events, and gossip.
 - **Live app:** https://grunds.trustfall.xyz (public domain; Vercel `grunds-proxy`
   serves the site itself — only the `/sync`·`/district`·`/franchise`·`/city`·`/ai`·`/agentmail`·`/revenuecat`
@@ -14,11 +16,25 @@
 - **Components:** @convex-dev/static-hosting
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions (live: /ai/letter, /ai/research, /ai/gossip, /ai/worldspec, /sync/*, /agentmail/webhook, /agentmail/inbox, /district/kit, /district/ensure, /city/pack, /tripo/webhook), crons, static hosting
 - **Auth:** none
-- **AI models:** meta-llama/Llama-3.3-70B-Instruct via Nebius Token Factory (live), gpt-4o-mini via OpenAI (`wireWhy` — the Wire's "why this matters" line; provider chain `OPENAI_*` → `OPENAI_FALLBACK_*` so any OpenAI-compatible endpoint covers outages; falls back empty when key-gated), minimax/minimax-m3.1-flash via SandBase (`convex/city.ts` — ?city locality packs, live), Mint (mint.gg) 3D model generation (`convex/mint.ts` → `tripoAssets`, powering the generative district; the Tripo v3 adapter `convex/tripo.ts` is wired + key-ready but idle pending credits)
+- **AI models:** prose chain Nebius → OpenAI → Venice → SandBase → OpenRouter (`:free` only; live-served by `nvidia/nemotron-3-ultra-550b-a55b:free` — see `convex/openai.ts`); minimax via SandBase (`convex/city.ts` — ?city locality packs); 3D builders Rodin (dormant — API needs paid plan) → Meshy (dormant — free plan blocks API) → Tripo (live, `convex/tripo.ts`) + Mint (`convex/mint.ts`, district kit)
 - **Started:** 2026-09-05T20:48:27Z
-- **Last updated:** 2026-12-16T12:50:00Z
+- **Last updated:** 2026-12-16T21:45:00Z
 
 ## Log
+
+### 2026-12-16 - Sentry challenge article published; partner docs aligned
+
+- DEV.to post "Four providers died in one afternoon. Only the dashboard
+  noticed." published under #sentrychallenge — covers the four-provider
+  outage, the five-deep fallback chain, the UTF-8 envelope byte-length
+  bug, and latency/token/cost evidence from the Agents dashboard.
+  Screenshots in `docs/article-shots/` (Sentry widgets/tables/trace
+  detail + gameplay cards).
+- `docs/agent-pipeline.md` is the unified partner/agent map shared by
+  the Build Break, Chroma and Meshy submissions; `docs/buildbreak.md`
+  records the Week 1 submission state.
+- Rodin leg confirmed dormant: API requires the $24/mo Business plan
+  (`API_NO_ACTIVE_SUBSCRIPTION`); Tripo is the live free-tier builder.
 
 ### 2026-12-16 - Meshy runtime builder (describe-path middle leg)
 
