@@ -12,7 +12,8 @@ dawn crons (Convex)
   → market deck shifts (commodity prices, news why-lines)
        ↓
   Roaster's Letter (/ai/letter)        "Roaster's Letter" agent
-    Nebius → OpenAI → Venice chain, Supermemory recall/remember ("Roaster Idris")
+    Nebius → OpenAI → Venice → SandBase → OpenRouter chain,
+    Supermemory recall/remember ("Roaster Idris")
        ↓
   patron gossip (/ai/gossip)           "<name> (patron)" agent
     same provider chain, Supermemory recall/remember per patron namespace
@@ -35,7 +36,8 @@ dawn crons (Convex)
 | Linkup | second research source (why-lines) | `convex/linkup.ts` |
 | Sentry | agent tracing — `gen_ai.chat` + `gen_ai.execute_tool` spans | `convex/sentryEnvelope.ts` |
 | Supermemory | per-actor long-term memory (patrons + Idris) | `convex/supermemory.ts` |
-| SandBase | city-pack locality LLM | `convex/city.ts` |
+| SandBase | city-pack locality LLM + prose fallback leg (DeepSeek V4.1 Flash) | `convex/city.ts`, `convex/openai.ts` |
+| OpenRouter | last-resort prose fallback, `:free` models only | `convex/openai.ts` |
 | Meshy/Tripo/Rodin/Mint | 3D asset generation | `convex/{tripo,rodin,mint}.ts`, `web/assets/meshy/` |
 
 ## Tracing contract
@@ -57,9 +59,10 @@ mode lags minutes behind ingestion. No-op without `SUPERMEMORY_API_KEY`.
 
 ## Known gaps / honest state
 
-- All prose providers can be simultaneously unfunded (seen Dec 2026: Nebius
-  credits exhausted + deprecated model, Venice 402, OpenAI key 401). The sim
-  degrades to deterministic templates by design; Sentry error spans make the
-  outage visible rather than silent.
-- `NEBIUS_MODEL` default (`meta-llama/Llama-3.3-70B-Instruct`) is deprecated in
-  the Token Factory catalog; update before re-funding.
+- Provider resilience (Dec 16): the prose chain is now five deep —
+  Nebius → OpenAI → Venice → SandBase → OpenRouter. On Dec 16 all paid
+  legs were dead at once (Nebius credits + deprecated model, Venice 402,
+  OpenAI 401, SandBase -$0.02 credit) and live prose was restored by the
+  OpenRouter `:free` leg (`nvidia/nemotron-3-ultra-550b-a55b:free`,
+  $0 spend, ~17–38s latency due to hidden reasoning — `minTokens:512`
+  headroom required). SandBase activates fully after any small top-up.

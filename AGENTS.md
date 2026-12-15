@@ -120,11 +120,16 @@
 - city.ts `askSandBase` is traced too (`sandbase.chat`, "City remix"
   agent) — every LLM surface now emits `gen_ai.chat`. Full partner/agent
   map in `docs/agent-pipeline.md`.
-- Provider health note (Dec 16): all prose providers were simultaneously
-  unfunded — Nebius credits exhausted + `Llama-3.3-70B` deprecated,
-  Venice 402, OpenAI key 401. The templated fallback chain held; the
-  Sentry error spans made it visible. Re-funding any one restores live
-  prose; `OPENAI_FALLBACK_*` can point at any OpenAI-compatible endpoint.
+- Provider chain (Dec 16): `openai.chat` tries OpenAI → Venice →
+  SandBase (`SANDBASE_API_KEY`, `deepseek/deepseek-v4.1-flash`) →
+  OpenRouter (`OPENROUTER_API_KEY`, `:free` models only — currently
+  `nvidia/nemotron-3-ultra-550b-a55b:free` with `minTokens:512` because
+  it's a reasoning model that returns empty content at the callers'
+  40–220 token caps). SandBase account had -$0.02 credit blocking even
+  `:free` models — a small top-up activates that leg. Nebius stays
+  first-class only for its own surfaces (`nebius.chat`), which still
+  fall back through `openaiFallback()`. Verified live: gossip + letter
+  served by OpenRouter on dev and prod.
 
 ## Supermemory patron memory (Build Break partner, Dec 15)
 

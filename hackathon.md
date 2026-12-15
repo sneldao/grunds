@@ -20,6 +20,23 @@
 
 ## Log
 
+### 2026-12-16 - Five-deep prose fallback chain; live prose restored at $0
+
+- `openai.chat` provider chain extended: OpenAI → Venice → **SandBase**
+  (`SANDBASE_API_KEY`, DeepSeek V4.1 Flash) → **OpenRouter**
+  (`OPENROUTER_API_KEY`, `:free` models only). New keys created in ego
+  browser and set on dev + prod; expired SandBase key replaced (also
+  un-breaks `?city=` packs).
+- OpenRouter default is `nvidia/nemotron-3-ultra-550b-a55b:free` — a
+  reasoning model that returns empty content under ~200 tokens, so the
+  provider carries `minTokens: 512`. Verified live on dev AND prod:
+  gossip ("Ethiopia sold out by noon, house blend again") and the
+  Roaster's Letter both served, $0 spend.
+- SandBase leg is armed but blocked: account sits at -$0.02 credits and
+  even `:free` models return "insufficient credit" — any small top-up
+  activates it. Every attempt still emits its own Sentry span, so the
+  degradation ladder is visible in Explore → Agents.
+
 ### 2026-12-16 - Agent-pipeline alignment pass; all prose providers unfunded
 
 - Completed Sentry coverage: `city.ts` `askSandBase` now emits

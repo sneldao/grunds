@@ -19,9 +19,11 @@ import { traceLLMCall, type LlmUsage } from "./sentryEnvelope";
 // Provider is configurable for dev: OPENAI_BASE_URL + OPENAI_MODEL can point
 // at any OpenAI-compatible endpoint (e.g. Venice) — the shipped product
 // defaults to api.openai.com + gpt-4o-mini, the sponsor integration.
-// A fallback provider (OPENAI_FALLBACK_*) picks up when the primary key is
-// unfunded or down — the wire's why-line degrades to Venice, never to a
-// blank product.
+// Fallback chain picks up when a provider is unfunded or down:
+// Venice → SandBase (free DeepSeek V4.1 Flash tier) → OpenRouter (:free
+// models only — the key's credit limit is a spend guard, not a budget).
+// The wire's why-line degrades provider by provider, never to a blank
+// product; templated prose is the last resort.
 
 export const DEFAULT_MODEL = "gpt-4o-mini";
 export const OPENAI_BASE_URL = "https://api.openai.com/v1/chat/completions";
@@ -31,6 +33,9 @@ interface Provider {
   key?: string;
   url: string;
   model?: string;
+  // Reasoning models burn completion tokens on hidden reasoning before
+  // emitting content — give them headroom past the caller's maxTokens.
+  minTokens?: number;
 }
 
 function providers(): Provider[] {
@@ -47,6 +52,23 @@ function providers(): Provider[] {
         "https://api.venice.ai/api/v1/chat/completions",
       model: process.env.OPENAI_FALLBACK_MODEL ?? "venice-uncensored",
     },
+    {
+      // SandBase free tier — DeepSeek V4.1 Flash is $0/$0 with 1M context.
+      // Shares SANDBASE_API_KEY with convex/city.ts city packs.
+      key: process.env.SANDBASE_API_KEY,
+      url: "https://api.sandbase.ai/v1/chat/completions",
+      model: process.env.SANDBASE_PROSE_MODEL ?? "deepseek/deepseek-v4.1-flash",
+    },
+    {
+      // OpenRouter — restricted to :free models so the key never spends;
+      // OPENROUTER_MODEL must stay on a :free slug. Nemotron Ultra is a
+      // reasoning model: at the callers' 40–220 max_tokens it spends the
+      // whole budget thinking and returns empty content, so it gets 512.
+      key: process.env.OPENROUTER_API_KEY,
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      model: process.env.OPENROUTER_MODEL ?? "nvidia/nemotron-3-ultra-550b-a55b:free",
+      minTokens: 512,
+    },
   ];
 }
 
@@ -59,6 +81,8 @@ interface ChatCompletion {
 function providerName(url: string): string {
   if (url.includes("openai.com")) return "openai";
   if (url.includes("venice")) return "venice";
+  if (url.includes("sandbase")) return "sandbase";
+  if (url.includes("openrouter")) return "openrouter";
   if (url.includes("nebius")) return "nebius";
   try {
     return new URL(url).hostname;
@@ -76,6 +100,7 @@ export async function chat(
   for (const p of providers()) {
     if (!p.key) continue;
     const model = p.model ?? DEFAULT_MODEL;
+    const effMax = Math.max(maxTokens, p.minTokens ?? 0);
     try {
       const data = await traceLLMCall<ChatCompletion>(
         {
@@ -83,7 +108,7 @@ export async function chat(
           agentName,
           provider: providerName(p.url),
           model,
-          maxTokens,
+          maxTokens: effMax,
           temperature: 0.8,
           inputMessages: [{ role: "user", parts: [{ type: "text", content: prompt }] }],
         },
@@ -97,7 +122,7 @@ export async function chat(
             body: JSON.stringify({
               model,
               messages: [{ role: "user", content: prompt }],
-              max_tokens: maxTokens,
+              max_tokens: effMax,
               temperature: 0.8,
             }),
           });
