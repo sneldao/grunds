@@ -30,6 +30,7 @@ import type * as research from "../research.js";
 import type * as revenuecat from "../revenuecat.js";
 import type * as rivals from "../rivals.js";
 import type * as rodin from "../rodin.js";
+import type * as sentryEnvelope from "../sentryEnvelope.js";
 import type * as standSpec from "../standSpec.js";
 import type * as stands from "../stands.js";
 import type * as storageCleanup from "../storageCleanup.js";
@@ -65,6 +66,7 @@ declare const fullApi: ApiFromModules<{
   revenuecat: typeof revenuecat;
   rivals: typeof rivals;
   rodin: typeof rodin;
+  sentryEnvelope: typeof sentryEnvelope;
   standSpec: typeof standSpec;
   stands: typeof stands;
   storageCleanup: typeof storageCleanup;
