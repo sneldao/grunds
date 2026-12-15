@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-const ROOT = '/Users/udingethe/Dev/grunds';
+const ROOT = '/Users/udingethe/Dev/games/grunds';
 const PORT = 8775;
 const [asset, out, view = 'front'] = process.argv.slice(2);
 if (!asset || !out) { console.error('usage: render-asset.mjs <asset> <out.png> [front|side|top|iso]'); process.exit(2); }

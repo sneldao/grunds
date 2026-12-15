@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
-const server = spawn('node', ['tools/preview-local.mjs', '8774'], { cwd: '/Users/udingethe/Dev/grunds' });
+const server = spawn('node', ['tools/preview-local.mjs', '8774'], { cwd: '/Users/udingethe/Dev/games/grunds' });
 await new Promise(r => server.stdout.on('data', d => String(d).includes('serving web/') && r()));
 const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--use-angle=swiftshader'] });
 const p = await b.newPage({ viewport: { width: 1400, height: 900 } });

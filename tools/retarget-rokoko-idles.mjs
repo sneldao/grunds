@@ -47,7 +47,7 @@ const HERE = dirname(realpathSync(fileURLToPath(import.meta.url)));
 const guessed = join(HERE, '..');
 const REPO = existsSync(join(guessed, 'web/assets/polyfork/passenger-ac425a.glb'))
   ? guessed
-  : (process.env.GRUNDS_ROOT || '/Users/udingethe/Dev/grunds');
+  : (process.env.GRUNDS_ROOT || '/Users/udingethe/Dev/games/grunds');
 const TARGET_GLB = join(REPO, 'web/assets/polyfork/passenger-ac425a.glb');
 
 function ab(p) {

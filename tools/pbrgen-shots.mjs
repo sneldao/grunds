@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
-const ROOT = '/Users/udingethe/Dev/grunds';
+const ROOT = '/Users/udingethe/Dev/games/grunds';
 const PORT = 8774;
 const BASE = `http://127.0.0.1:${PORT}`;
 const OUT = '/tmp/pbrgen-shots';
