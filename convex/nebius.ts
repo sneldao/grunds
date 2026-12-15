@@ -3,6 +3,7 @@ import type { ActionCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { api } from "./_generated/api";
 import { hashKey } from "./apiCache";
+import { traceLLMCall, type LlmUsage } from "./sentryEnvelope";
 
 // Nebius Token Factory Applied AI integration for Grunds.
 // Uses Token Factory's OpenAI-compatible inference endpoint (https://api.tokenfactory.nebius.com/v1)
@@ -36,27 +37,50 @@ async function nebiusChat(
   const model = process.env.NEBIUS_MODEL ?? DEFAULT_NEBIUS_MODEL;
 
   const t0 = Date.now();
-  const res = await fetch("https://api.tokenfactory.nebius.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+  const data = await traceLLMCall<{
+    model?: string;
+    choices?: { message?: { content?: string } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  }>(
+    {
+      actionName: "nebius.chat",
+      agentName: "District prose",
+      provider: "nebius",
       model,
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: maxTokens,
+      maxTokens,
       temperature: 0.75,
+      inputMessages: [{ role: "user", parts: [{ type: "text", content: prompt }] }],
+    },
+    async () => {
+      const res = await fetch("https://api.tokenfactory.nebius.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: maxTokens,
+          temperature: 0.75,
+        }),
+      });
+      if (!res.ok) throw new Error(`nebius ${res.status}`);
+      return (await res.json()) as {
+        model?: string;
+        choices?: { message?: { content?: string } }[];
+        usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+      };
+    },
+    (d): LlmUsage => ({
+      inputTokens: d.usage?.prompt_tokens,
+      outputTokens: d.usage?.completion_tokens,
+      responseModel: d.model,
     }),
-  });
+    (d) => d.choices?.[0]?.message?.content?.trim(),
+  );
 
   const latencyMs = Date.now() - t0;
-  if (!res.ok) throw new Error(`nebius ${res.status}`);
-
-  const data = (await res.json()) as {
-    choices?: { message?: { content?: string } }[];
-    usage?: { total_tokens?: number };
-  };
 
   const text = data.choices?.[0]?.message?.content?.trim();
   if (!text) throw new Error("empty completion");

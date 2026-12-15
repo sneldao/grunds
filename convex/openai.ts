@@ -3,6 +3,7 @@ import type { ActionCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { api } from "./_generated/api";
 import { hashKey } from "./apiCache";
+import { traceLLMCall, type LlmUsage } from "./sentryEnvelope";
 
 // OpenAI prose for the District — server-side only, key-gated.
 // Without OPENAI_API_KEY both actions return the templated input unchanged
@@ -49,36 +50,69 @@ function providers(): Provider[] {
   ];
 }
 
+interface ChatCompletion {
+  model?: string;
+  choices?: { message?: { content?: string } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+function providerName(url: string): string {
+  if (url.includes("openai.com")) return "openai";
+  if (url.includes("venice")) return "venice";
+  if (url.includes("nebius")) return "nebius";
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "unknown";
+  }
+}
+
 export async function chat(
   prompt: string,
   maxTokens: number,
+  agentName = "District prose",
 ): Promise<{ text: string; model: string }> {
   let lastErr = "no provider";
   for (const p of providers()) {
     if (!p.key) continue;
+    const model = p.model ?? DEFAULT_MODEL;
     try {
-      const res = await fetch(p.url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${p.key}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: p.model ?? DEFAULT_MODEL,
-          messages: [{ role: "user", content: prompt }],
-          max_tokens: maxTokens,
+      const data = await traceLLMCall<ChatCompletion>(
+        {
+          actionName: `openai.chat.${providerName(p.url)}`,
+          agentName,
+          provider: providerName(p.url),
+          model,
+          maxTokens,
           temperature: 0.8,
+          inputMessages: [{ role: "user", parts: [{ type: "text", content: prompt }] }],
+        },
+        async () => {
+          const res = await fetch(p.url, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${p.key}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model,
+              messages: [{ role: "user", content: prompt }],
+              max_tokens: maxTokens,
+              temperature: 0.8,
+            }),
+          });
+          if (!res.ok) throw new Error(`${p.url} ${res.status}`);
+          return (await res.json()) as ChatCompletion;
+        },
+        (d): LlmUsage => ({
+          inputTokens: d.usage?.prompt_tokens,
+          outputTokens: d.usage?.completion_tokens,
+          responseModel: d.model,
         }),
-      });
-      if (!res.ok) {
-        lastErr = `${p.url} ${res.status}`;
-        continue;
-      }
-      const data = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
+        (d) => d.choices?.[0]?.message?.content?.trim(),
+      );
       const text = data.choices?.[0]?.message?.content?.trim();
-      if (text) return { text, model: p.model ?? DEFAULT_MODEL };
+      if (text) return { text, model };
       lastErr = "empty completion";
     } catch (e) {
       lastErr = e instanceof Error ? e.message : "fetch failed";

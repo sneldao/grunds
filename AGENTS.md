@@ -88,6 +88,25 @@
   storage URLs at runtime (route it through `resolveAssetUrl` like
   `loader.js` does), a re-introduced catch-all rewrite in `vercel.json`.
 
+## Sentry agent tracing (Dec 15 spike)
+
+- `convex/sentryEnvelope.ts` posts Sentry transaction envelopes directly
+  over `fetch` — the JS SDK needs Node APIs the Convex default runtime
+  lacks, and `"use node"` would cascade through the whole LLM import graph
+  (apiCache registers queries). Envelope format = same wire format the SDK
+  produces; each call becomes a transaction with one `gen_ai.chat` child
+  span (op + `gen_ai.*` attributes per Sentry's manual-instrumentation
+  contract). Awaited with a 2s cap; tracing can never break or stall play.
+- Wired into `openai.chat` (per provider attempt — fallback failures show
+  as error spans, which is the point) and `nebius.chat`. `chat()` takes an
+  optional `agentName` third arg for per-surface agent names.
+- Enable with Convex env `SENTRY_DSN` (+ optional `SENTRY_ENVIRONMENT`,
+  default `production`). Unset = zero-cost no-op. Spans land under
+  Sentry's AI Agents dashboard once a DSN is set; also candidate evidence
+  for the Sentry Agent Tracing Challenge (dev.to, due Dec 27).
+- Not yet traced: linkup/firecrawl tool calls, mint/tripo/rodin generation
+  (good `gen_ai.execute_tool` candidates later), city.ts SandBase calls.
+
 ## Polyfork assets
 - `tools/vendor-polyfork.mjs` vendors free Polyfork GLBs into
   `web/assets/polyfork/` + regenerates `web/js/polyforkManifest.js`
