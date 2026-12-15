@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { api } from "./_generated/api";
 import { hashKey } from "./apiCache";
 import { traceLLMCall, type LlmUsage } from "./sentryEnvelope";
+import { chat } from "./openai";
 
 // Nebius Token Factory Applied AI integration for Grunds.
 // Uses Token Factory's OpenAI-compatible inference endpoint (https://api.tokenfactory.nebius.com/v1)
@@ -165,14 +166,36 @@ export const regularGossipNebius = action({
     const memoryBlock = memories.length
       ? `\n\nThings you remember from before: ${memories.map((m) => `- ${m}`).join("; ")}.`
       : "";
-    const result = await cachedNebiusChat(
+    const prompt =
+      `You are ${args.name}, a regular in a London specialty café (${args.cohort}). ` +
+      `React to this current district situation: "${args.context}".${memoryBlock} ` +
+      `Return one short, punchy sentence under 14 words. No quotes, no emoji.`;
+    let result = await cachedNebiusChat(
       ctx,
       `nebius:gossip:v1:${hashKey(`${args.name}|${args.cohort}|${args.context}`)}`,
-      `You are ${args.name}, a regular in a London specialty café (${args.cohort}). React to this current district situation: "${args.context}".${memoryBlock} Return one short, punchy sentence under 14 words. No quotes, no emoji.`,
+      prompt,
       40,
       templated,
       args.force ?? false,
     );
+    // Nebius down or unfunded → serve the same line through the
+    // OpenAI-compatible chain (OpenAI → Venice). Patron memory still
+    // applies; the templated line remains the last resort.
+    if (result.fallback) {
+      const t0 = Date.now();
+      try {
+        const served = await chat(prompt, 40, `${args.name} (patron)`);
+        result = {
+          fallback: false,
+          cached: false,
+          model: served.model,
+          text: served.text,
+          latencyMs: Date.now() - t0,
+        };
+      } catch {
+        // keep the templated fallback
+      }
+    }
     if (!result.cached && !result.fallback && result.text && result.text !== templated) {
       await ctx.runAction(api.supermemory.remember, {
         name: args.name,

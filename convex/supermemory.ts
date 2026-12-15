@@ -16,7 +16,9 @@ import { traceToolCall } from "./sentryEnvelope";
 // (/ns/{namespace}/...). Auth: Bearer SUPERMEMORY_API_KEY.
 
 const BASE = "https://api.supermemory.ai";
-const SEARCH_MODE = "memories";
+// "hybrid" returns chunks immediately — "memories" waits on async fact
+// extraction, which lags minutes behind ingestion for short snippets.
+const SEARCH_MODE = "hybrid";
 
 function apiKey(): string | undefined {
   return process.env.SUPERMEMORY_API_KEY;
