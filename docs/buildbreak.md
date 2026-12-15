@@ -41,10 +41,11 @@ Gaps before submitting:
   both deployments, spans verified in Sentry → Explore → Agents
   (`gen_ai.chat` per provider attempt + `gen_ai.execute_tool` for
   firecrawl/linkup/mint/tripo/rodin; see AGENTS.md "Sentry agent
-  tracing"). **Supermemory landed Dec 15** (`convex/supermemory.ts` +
-  gossip recall/remember wiring; env-gated on `SUPERMEMORY_API_KEY`,
-  needs a console.supermemory.ai key to activate). Stack story now:
-  Convex + Firecrawl + Sentry + Supermemory.
+  tracing"). **Supermemory is LIVE on prod (Dec 15)**:
+  `SUPERMEMORY_API_KEY` set on both deployments, gossip recall/remember
+  verified end-to-end (Venice-served lines write and recall patron
+  memories; see AGENTS.md "Supermemory patron memory"). Stack story
+  now: Convex + Firecrawl + Sentry + Supermemory.
 - README notes recent surface/lighting changes were **not yet deployed** —
   verify production state before submitting a live URL.
 - Keep `hackathon.md` updated per the Build Break skill.

@@ -131,8 +131,13 @@
   into the prompt ("Things you remember from before:"), and fresh
   non-fallback lines are written back as memories. Cached/fallback
   results don't write.
-- Key-gated: unset = `[]`/`{stored:false}` no-ops, zero cost, game
-  unchanged. Needs a key from console.supermemory.ai/keys to activate.
+- LIVE (Dec 15): `SUPERMEMORY_API_KEY` set on dev+prod (key "grunds",
+  org thisyearnofear). Recall uses `searchMode:"hybrid"` — "memories"
+  mode lags minutes behind ingestion for short snippets. Verified
+  end-to-end: Venice-served gossip line → Supermemory write → recall.
+- Gossip falls back to the OpenAI-compatible chain (OpenAI → Venice)
+  when Nebius is down, so patron memory stays live without Nebius
+  credits; the templated line is the last resort.
 
 ## Polyfork assets
 - `tools/vendor-polyfork.mjs` vendors free Polyfork GLBs into
