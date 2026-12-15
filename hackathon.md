@@ -20,6 +20,18 @@
 
 ## Log
 
+### 2026-12-15 - gen_ai.execute_tool spans for search + 3D generation
+
+- `traceToolCall` added to `sentryEnvelope.ts` (same envelope transport,
+  now parameterized over span kind). Emits `gen_ai.execute_tool` spans
+  with `gen_ai.tool.name`, `call.arguments`, `call.result` per Sentry's
+  agent-monitoring contract — the "bonus" surface for the Sentry Agent
+  Tracing Challenge.
+- Wired into firecrawl.search + linkup.search (Exchange news wire /
+  research desk agents) and mint/tripo/rodin generate (Generative
+  district agent). Error spans on upstream failure; all still
+  env-gated on `SENTRY_DSN`.
+
 ### 2026-12-15 - 2c6b481 - Sentry agent tracing via direct envelopes
 
 - `convex/sentryEnvelope.ts` posts Sentry transaction envelopes over

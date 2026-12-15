@@ -8,6 +8,7 @@ import {
 import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import { hashKey } from "./apiCache";
+import { traceToolCall } from "./sentryEnvelope";
 
 // Tripo v3 — the spine of the Tripothon S1 "Generative District" (TRIPOTHON.md).
 //
@@ -222,22 +223,46 @@ export const generate = action({
       if (spec.textureSeed !== undefined) body.texture_seed = spec.textureSeed;
       if (spec.faceLimit !== undefined) body.face_limit = spec.faceLimit;
       if (spec.negativePrompt && !spec.imageUrl) body.negative_prompt = spec.negativePrompt;
-      const res = await fetch(`${BASE}/generation/${spec.imageUrl ? "image-to-model" : "text-to-model"}`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
+      const taskId = await traceToolCall(
+        {
+          actionName: "tripo.generate",
+          agentName: "Generative district",
+          provider: "tripo",
+          toolName: spec.imageUrl ? "tripo.image-to-model" : "tripo.text-to-model",
+          toolDescription: spec.imageUrl
+            ? "Image-to-3D model generation"
+            : "Text-to-3D model generation",
+          arguments: {
+            prompt: spec.prompt,
+            model: spec.model,
+            imageUrl: spec.imageUrl,
+            modelSeed: spec.modelSeed,
+            imageSeed: spec.imageSeed,
+            textureSeed: spec.textureSeed,
+            faceLimit: spec.faceLimit,
+            pbr: spec.pbr,
+          },
         },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json()) as {
-        code: number;
-        message?: string;
-        data?: { task_id?: string };
-      };
-      const taskId = data.data?.task_id;
-      if (!res.ok || data.code !== 0 || !taskId)
-        throw new Error(data.message ?? `tripo ${res.status}`);
+        async () => {
+          const res = await fetch(`${BASE}/generation/${spec.imageUrl ? "image-to-model" : "text-to-model"}`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          });
+          const data = (await res.json()) as {
+            code: number;
+            message?: string;
+            data?: { task_id?: string };
+          };
+          const id = data.data?.task_id;
+          if (!res.ok || data.code !== 0 || !id)
+            throw new Error(data.message ?? `tripo ${res.status}`);
+          return id;
+        },
+      );
       await ctx.runMutation(internal.tripo.markProcessing, {
         provider: "tripo",
         key,

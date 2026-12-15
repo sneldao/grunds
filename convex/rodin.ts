@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import { hashKey } from "./apiCache";
 import { NUDGE_MS, REAPER_DEAD_MS, REAPER_STUCK_MS } from "./tripo";
+import { traceToolCall } from "./sentryEnvelope";
 
 // Hyper3D Rodin — the describe-path builder for franchise stands.
 // Proven in-engine (web/assets/hyper3d/proof-stand-present.png): a text
@@ -123,21 +124,40 @@ export const generate = action({
       form.append("material", RODIN_MATERIAL);
       form.append("quality_override", String(spec.qualityOverride ?? RODIN_FACE_TARGET));
       form.append("seed", String((spec.modelSeed ?? 0) % 65536));
-      const res = await fetch(`${BASE}/rodin`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}` },
-        body: form,
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        message?: string;
-        uuid?: string;
-        jobs?: { subscription_key?: string };
-      };
+      const data = await traceToolCall(
+        {
+          actionName: "rodin.generate",
+          agentName: "Generative district",
+          provider: "hyper3d",
+          toolName: "rodin.generate",
+          toolDescription: "Text-to-3D model generation (describe path)",
+          arguments: {
+            prompt: spec.prompt,
+            tier: spec.model,
+            mesh_mode: RODIN_MESH_MODE,
+            seed: (spec.modelSeed ?? 0) % 65536,
+            quality_override: spec.qualityOverride ?? RODIN_FACE_TARGET,
+          },
+        },
+        async () => {
+          const res = await fetch(`${BASE}/rodin`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${apiKey}` },
+            body: form,
+          });
+          const d = (await res.json().catch(() => ({}))) as {
+            error?: string;
+            message?: string;
+            uuid?: string;
+            jobs?: { subscription_key?: string };
+          };
+          if (!res.ok || d.error || !d.uuid || !d.jobs?.subscription_key)
+            throw new Error(d.error ?? d.message ?? `rodin ${res.status}`);
+          return { uuid: d.uuid, subscriptionKey: d.jobs.subscription_key };
+        },
+      );
       const uuid = data.uuid;
-      const subscriptionKey = data.jobs?.subscription_key;
-      if (!res.ok || data.error || !uuid || !subscriptionKey)
-        throw new Error(data.error ?? data.message ?? `rodin ${res.status}`);
+      const subscriptionKey = data.subscriptionKey;
       await ctx.runMutation(internal.tripo.markProcessing, {
         provider: "rodin",
         key,

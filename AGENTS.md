@@ -104,8 +104,12 @@
   default `production`). Unset = zero-cost no-op. Spans land under
   Sentry's AI Agents dashboard once a DSN is set; also candidate evidence
   for the Sentry Agent Tracing Challenge (dev.to, due Dec 27).
-- Not yet traced: linkup/firecrawl tool calls, mint/tripo/rodin generation
-  (good `gen_ai.execute_tool` candidates later), city.ts SandBase calls.
+- Tool calls use `traceToolCall` → `gen_ai.execute_tool` spans
+  (`gen_ai.tool.name/call.arguments/call.result`). Wired into
+  firecrawl.search + linkup.search ("Exchange news wire"/"research desk"
+  agents) and mint/tripo/rodin generate ("Generative district").
+- Not yet traced: city.ts SandBase calls, LLM surfaces that don't route
+  through openai.chat/nebius.chat.
 
 ## Polyfork assets
 - `tools/vendor-polyfork.mjs` vendors free Polyfork GLBs into

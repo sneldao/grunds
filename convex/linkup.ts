@@ -2,6 +2,7 @@ import { action, internalAction } from "./_generated/server";
 import { v } from "convex/values";
 import { api } from "./_generated/api";
 import { hashKey } from "./apiCache";
+import { traceToolCall } from "./sentryEnvelope";
 
 // Linkup Deep Research for Grunds — server-side only, key-gated.
 // Uses Linkup's search API (https://api.linkup.so/v1/search) to query live
@@ -59,24 +60,37 @@ export const searchCommodityIntelligence = action({
     }
 
     try {
-      const res = await fetch("https://api.linkup.so/v1/search", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
+      const data = await traceToolCall(
+        {
+          actionName: "linkup.search",
+          agentName: "Exchange research desk",
+          provider: "linkup",
+          toolName: "linkup.search",
+          toolDescription: "Deep web research on coffee commodity intelligence",
+          arguments: { q: query, depth: "standard", outputType: "searchResults" },
         },
-        body: JSON.stringify({
-          q: query,
-          depth: "standard",
-          outputType: "searchResults",
-        }),
-      });
+        async () => {
+          const res = await fetch("https://api.linkup.so/v1/search", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${key}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              q: query,
+              depth: "standard",
+              outputType: "searchResults",
+            }),
+          });
 
-      if (!res.ok) throw new Error(`linkup ${res.status}`);
+          if (!res.ok) throw new Error(`linkup ${res.status}`);
 
-      const data = (await res.json()) as {
-        results?: { name?: string; url?: string; snippet?: string }[];
-      };
+          return (await res.json()) as {
+            results?: { name?: string; url?: string; snippet?: string }[];
+          };
+        },
+        (d) => ({ results: (d.results ?? []).length }),
+      );
 
       const results = data.results ?? [];
       const sources = results.slice(0, 5).map((r) => ({

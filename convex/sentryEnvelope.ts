@@ -5,9 +5,8 @@
 // default runtime supports in actions. No-op unless SENTRY_DSN is set.
 //
 // Span contract follows Sentry's manual agent-monitoring instrumentation:
-// a transaction carrying one child span with op "gen_ai.chat" and
-// gen_ai.* attributes (operation.name, provider.name, request/response
-// model, usage tokens, messages as JSON strings).
+// a transaction carrying one child span — `gen_ai.chat` for model calls,
+// `gen_ai.execute_tool` for tool calls — with gen_ai.* attributes.
 //
 // Convex env: SENTRY_DSN (required to enable), SENTRY_ENVIRONMENT (optional).
 
@@ -46,6 +45,16 @@ function nowSec(): number {
   return Date.now() / 1000;
 }
 
+function clipJson(value: unknown, max = 4000): string | undefined {
+  if (value === undefined) return undefined;
+  try {
+    const s = JSON.stringify(value);
+    return s.length > max ? `${s.slice(0, max)}…` : s;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface LlmUsage {
   inputTokens?: number;
   outputTokens?: number;
@@ -54,7 +63,6 @@ export interface LlmUsage {
 }
 
 export interface LlmTraceMeta {
-  /** Span name suffix — the span is named `chat {model}` regardless. */
   actionName: string;
   agentName: string;
   provider: string;
@@ -65,49 +73,94 @@ export interface LlmTraceMeta {
   inputMessages?: unknown;
 }
 
-function buildEnvelope(
+export interface ToolTraceMeta {
+  actionName: string;
+  agentName: string;
+  provider: string;
+  toolName: string;
+  toolDescription?: string;
+  /** Tool call arguments — JSON-stringified onto the span (clipped). */
+  arguments?: unknown;
+}
+
+type SpanAttr = string | number | boolean;
+
+function chatSpanData(
   meta: LlmTraceMeta,
-  ids: { traceId: string; spanId: string; childSpanId: string; eventId: string },
-  start: number,
-  end: number,
-  ok: boolean,
-  errorType: string | undefined,
   usage: LlmUsage | undefined,
   outputText: string | undefined,
-): string {
-  const spanData: Record<string, string | number | boolean> = {
+): Record<string, SpanAttr> {
+  const data: Record<string, SpanAttr> = {
     "sentry.origin": "manual",
     "gen_ai.operation.name": "chat",
     "gen_ai.provider.name": meta.provider,
     "gen_ai.request.model": meta.model,
     "gen_ai.agent.name": meta.agentName,
   };
-  if (meta.maxTokens != null) spanData["gen_ai.request.max_tokens"] = meta.maxTokens;
-  if (meta.temperature != null) spanData["gen_ai.request.temperature"] = meta.temperature;
-  if (meta.inputMessages != null)
-    spanData["gen_ai.input.messages"] = JSON.stringify(meta.inputMessages);
-  if (usage?.responseModel != null) spanData["gen_ai.response.model"] = usage.responseModel;
-  if (usage?.inputTokens != null) spanData["gen_ai.usage.input_tokens"] = usage.inputTokens;
-  if (usage?.outputTokens != null) spanData["gen_ai.usage.output_tokens"] = usage.outputTokens;
+  if (meta.maxTokens != null) data["gen_ai.request.max_tokens"] = meta.maxTokens;
+  if (meta.temperature != null) data["gen_ai.request.temperature"] = meta.temperature;
+  const input = clipJson(meta.inputMessages);
+  if (input != null) data["gen_ai.input.messages"] = input;
+  if (usage?.responseModel != null) data["gen_ai.response.model"] = usage.responseModel;
+  if (usage?.inputTokens != null) data["gen_ai.usage.input_tokens"] = usage.inputTokens;
+  if (usage?.outputTokens != null) data["gen_ai.usage.output_tokens"] = usage.outputTokens;
   if (usage?.finishReason != null)
-    spanData["gen_ai.response.finish_reasons"] = JSON.stringify([usage.finishReason]);
-  if (outputText != null)
-    spanData["gen_ai.output.messages"] = JSON.stringify([
+    data["gen_ai.response.finish_reasons"] = JSON.stringify([usage.finishReason]);
+  if (outputText != null) {
+    data["gen_ai.output.messages"] = JSON.stringify([
       { role: "assistant", parts: [{ type: "text", content: outputText }] },
     ]);
+  }
+  return data;
+}
 
+function toolSpanData(
+  meta: ToolTraceMeta,
+  result: unknown,
+): Record<string, SpanAttr> {
+  const data: Record<string, SpanAttr> = {
+    "sentry.origin": "manual",
+    "gen_ai.operation.name": "execute_tool",
+    "gen_ai.provider.name": meta.provider,
+    "gen_ai.tool.name": meta.toolName,
+    "gen_ai.agent.name": meta.agentName,
+  };
+  if (meta.toolDescription != null) data["gen_ai.tool.description"] = meta.toolDescription;
+  const args = clipJson(meta.arguments);
+  if (args != null) data["gen_ai.tool.call.arguments"] = args;
+  const out = clipJson(result, 2000);
+  if (out != null) data["gen_ai.tool.call.result"] = out;
+  return data;
+}
+
+interface SpanSpec {
+  op: string;
+  description: string;
+  data: Record<string, SpanAttr>;
+  provider: string;
+}
+
+function buildEnvelope(
+  actionName: string,
+  ids: { traceId: string; spanId: string; childSpanId: string; eventId: string },
+  start: number,
+  end: number,
+  ok: boolean,
+  errorType: string | undefined,
+  span: SpanSpec,
+): string {
   const transaction = {
     event_id: ids.eventId,
     sent_at: new Date().toISOString(),
     type: "transaction",
-    transaction: meta.actionName,
+    transaction: actionName,
     transaction_info: { source: "task" },
     platform: "javascript",
     start_timestamp: start,
     timestamp: end,
     level: ok ? "info" : "error",
     environment: ENVIRONMENT,
-    tags: { environment: ENVIRONMENT, "gen_ai.provider.name": meta.provider },
+    tags: { environment: ENVIRONMENT, "gen_ai.provider.name": span.provider },
     sdk: { name: "sentry.javascript.convex", version: "1.0.0" },
     contexts: {
       trace: {
@@ -115,7 +168,7 @@ function buildEnvelope(
         span_id: ids.spanId,
         parent_span_id: "",
         op: "queue.task",
-        description: meta.actionName,
+        description: actionName,
         origin: "auto.function.convex",
         status: ok ? "ok" : "internal_error",
         data: { "sentry.origin": "auto.function.convex" },
@@ -127,16 +180,16 @@ function buildEnvelope(
         trace_id: ids.traceId,
         span_id: ids.childSpanId,
         parent_span_id: ids.spanId,
-        op: "gen_ai.chat",
-        description: `chat ${meta.model}`,
+        op: span.op,
+        description: span.description,
         origin: "manual",
         status: ok ? "ok" : "internal_error",
         start_timestamp: start,
         timestamp: end,
-        data: spanData,
+        data: span.data,
         tags: {
-          "gen_ai.operation.name": "chat",
-          "gen_ai.provider.name": meta.provider,
+          "gen_ai.operation.name": span.op === "gen_ai.chat" ? "chat" : "execute_tool",
+          "gen_ai.provider.name": span.provider,
         },
       },
     ],
@@ -162,6 +215,52 @@ async function sendEnvelope(body: string): Promise<void> {
   });
 }
 
+interface TraceCore<T> {
+  actionName: string;
+  span: (result: T | undefined) => SpanSpec;
+  spanForError: () => SpanSpec;
+  fn: () => Promise<T>;
+}
+
+async function traceCore<T>(core: TraceCore<T>): Promise<T> {
+  if (!dsn) return core.fn();
+
+  const ids = {
+    traceId: hex(16),
+    spanId: hex(8),
+    childSpanId: hex(8),
+    eventId: hex(16),
+  };
+  const start = nowSec();
+
+  const report = async (ok: boolean, result: T | undefined, errorType?: string) => {
+    const end = nowSec();
+    const body = buildEnvelope(
+      core.actionName,
+      ids,
+      start,
+      end,
+      ok,
+      errorType,
+      ok ? core.span(result) : core.spanForError(),
+    );
+    try {
+      await Promise.race([sendEnvelope(body), new Promise((r) => setTimeout(r, 2000))]);
+    } catch {
+      // tracing must never break the game
+    }
+  };
+
+  try {
+    const result = await core.fn();
+    await report(true, result);
+    return result;
+  } catch (e) {
+    await report(false, undefined, e instanceof Error ? e.name : "Error");
+    throw e;
+  }
+}
+
 /**
  * Run one LLM chat call and report it to Sentry as a `gen_ai.chat` span.
  * `usageOf` extracts token/model data from the result; `textOf` extracts the
@@ -177,41 +276,48 @@ export async function traceLLMCall<T>(
   usageOf?: (result: T) => LlmUsage | undefined,
   textOf?: (result: T) => string | undefined,
 ): Promise<T> {
-  if (!dsn) return fn();
+  return traceCore<T>({
+    actionName: meta.actionName,
+    fn,
+    span: (result) => ({
+      op: "gen_ai.chat",
+      description: `chat ${meta.model}`,
+      data: chatSpanData(meta, result !== undefined ? usageOf?.(result) : undefined, result !== undefined ? textOf?.(result) : undefined),
+      provider: meta.provider,
+    }),
+    spanForError: () => ({
+      op: "gen_ai.chat",
+      description: `chat ${meta.model}`,
+      data: chatSpanData(meta, undefined, undefined),
+      provider: meta.provider,
+    }),
+  });
+}
 
-  const ids = {
-    traceId: hex(16),
-    spanId: hex(8),
-    childSpanId: hex(8),
-    eventId: hex(16),
-  };
-  const start = nowSec();
-
-  const report = async (ok: boolean, result?: T, errorType?: string) => {
-    const end = nowSec();
-    const body = buildEnvelope(
-      meta,
-      ids,
-      start,
-      end,
-      ok,
-      errorType,
-      result !== undefined ? usageOf?.(result) : undefined,
-      result !== undefined ? textOf?.(result) : undefined,
-    );
-    try {
-      await Promise.race([sendEnvelope(body), new Promise((r) => setTimeout(r, 2000))]);
-    } catch {
-      // tracing must never break the game
-    }
-  };
-
-  try {
-    const result = await fn();
-    await report(true, result);
-    return result;
-  } catch (e) {
-    await report(false, undefined, e instanceof Error ? e.name : "Error");
-    throw e;
-  }
+/**
+ * Run one tool call (search, generation, API fetch) and report it to Sentry
+ * as a `gen_ai.execute_tool` span. `resultOf` shapes what lands on
+ * `gen_ai.tool.call.result` — keep it small; it's clipped at 2KB.
+ */
+export async function traceToolCall<T>(
+  meta: ToolTraceMeta,
+  fn: () => Promise<T>,
+  resultOf?: (result: T) => unknown,
+): Promise<T> {
+  return traceCore<T>({
+    actionName: meta.actionName,
+    fn,
+    span: (result) => ({
+      op: "gen_ai.execute_tool",
+      description: `execute_tool ${meta.toolName}`,
+      data: toolSpanData(meta, result !== undefined ? resultOf?.(result) ?? result : undefined),
+      provider: meta.provider,
+    }),
+    spanForError: () => ({
+      op: "gen_ai.execute_tool",
+      description: `execute_tool ${meta.toolName}`,
+      data: toolSpanData(meta, undefined),
+      provider: meta.provider,
+    }),
+  });
 }

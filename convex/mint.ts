@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import { hashKey } from "./apiCache";
 import { REAPER_STUCK_MS, REAPER_DEAD_MS } from "./tripo";
+import { traceToolCall } from "./sentryEnvelope";
 
 // Mint (mint.gg) — the no-credits-contingency provider for the Generative
 // District (TRIPOTHON.md §3). Same provider-agnostic contract as tripo.ts:
@@ -159,22 +160,40 @@ export const generate = action({
       };
       if (spec.name) body.name = spec.name;
       if (spec.imageUrl) body.imageUrl = spec.imageUrl;
-      const res = await fetch(`${BASE}/v1/models:generate`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
+      const data = await traceToolCall(
+        {
+          actionName: "mint.generate",
+          agentName: "Generative district",
+          provider: "mint",
+          toolName: "mint.generate",
+          toolDescription: "Text-to-3D model generation",
+          arguments: {
+            prompt: spec.prompt,
+            preset: spec.preset,
+            name: spec.name,
+            imageUrl: spec.imageUrl,
+          },
         },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json()) as {
-        id?: string;
-        status?: string;
-        detail?: string;
-        title?: string;
-      };
-      if (!res.ok || !data.id)
-        throw new Error(data.detail ?? data.title ?? `mint ${res.status}`);
+        async () => {
+          const res = await fetch(`${BASE}/v1/models:generate`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          });
+          const d = (await res.json()) as {
+            id?: string;
+            status?: string;
+            detail?: string;
+            title?: string;
+          };
+          if (!res.ok || !d.id)
+            throw new Error(d.detail ?? d.title ?? `mint ${res.status}`);
+          return { id: d.id, status: d.status };
+        },
+      );
       await ctx.runMutation(internal.tripo.markProcessing, {
         provider: "mint",
         key,

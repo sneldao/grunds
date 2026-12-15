@@ -2,6 +2,7 @@ import { action, internalAction } from "./_generated/server";
 import { v } from "convex/values";
 import { api } from "./_generated/api";
 import { hashKey } from "./apiCache";
+import { traceToolCall } from "./sentryEnvelope";
 
 // Firecrawl seed for the Exchange event deck — server-side only, key-gated.
 // Without FIRECRAWL_API_KEY this returns { fallback: true } and the game
@@ -55,18 +56,31 @@ export const fetchCommodityNews = action({
     const key = process.env.FIRECRAWL_API_KEY;
     if (!key) return { fallback: true, cached: false, suggestions: [], sources: [] };
     try {
-      const res = await fetch("https://api.firecrawl.dev/v1/search", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
+      const data = await traceToolCall(
+        {
+          actionName: "firecrawl.search",
+          agentName: "Exchange news wire",
+          provider: "firecrawl",
+          toolName: "firecrawl.search",
+          toolDescription: "Web search for commodity coffee news",
+          arguments: { query, limit: 5 },
         },
-        body: JSON.stringify({ query, limit: 5 }),
-      });
-      if (!res.ok) throw new Error(`firecrawl ${res.status}`);
-      const data = (await res.json()) as {
-        data?: { title?: string; url?: string; snippet?: string }[];
-      };
+        async () => {
+          const res = await fetch("https://api.firecrawl.dev/v1/search", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${key}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ query, limit: 5 }),
+          });
+          if (!res.ok) throw new Error(`firecrawl ${res.status}`);
+          return (await res.json()) as {
+            data?: { title?: string; url?: string; snippet?: string }[];
+          };
+        },
+        (d) => ({ results: (d.data ?? []).length }),
+      );
       const items = data.data ?? [];
       const suggestions: DeckSuggestion[] = [];
       const sources: { title: string; url: string; snippet?: string }[] = [];
