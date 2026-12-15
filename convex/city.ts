@@ -3,6 +3,7 @@ import type { ActionCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { api } from "./_generated/api";
 import { hashKey } from "./apiCache";
+import { traceLLMCall, type LlmUsage } from "./sentryEnvelope";
 
 // City Remix (SandBase AI City Remix event): ?city=<name> packs.
 //
@@ -194,26 +195,58 @@ async function askSandBase(
   key: string,
   prompt: string,
 ): Promise<{ ok: true; json: Record<string, unknown> } | { ok: false; error: string }> {
-  const res = await fetch(SANDBASE_ENDPOINT, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: process.env.SANDBASE_MODEL ?? SANDBASE_MODEL,
-      messages: [{ role: "user", content: prompt }],
-      // Reasoning-model headroom: M3.1 flash spends a variable
-      // reasoning_content budget before emitting content — 1400 starved
-      // it to finish_reason "length" with an empty answer. The JSON
-      // itself is ~300 tokens; the rest is the model's scratchpad.
-      max_tokens: 8000,
-      temperature: 0.4,
-    }),
-  });
-  if (!res.ok) return { ok: false, error: `sandbase ${res.status}` };
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const raw = data.choices?.[0]?.message?.content;
-  const parsed = raw ? parsePack(raw) : null;
-  if (!parsed) return { ok: false, error: `unparseable completion: ${JSON.stringify(data).slice(0, 300)}` };
-  return { ok: true, json: parsed };
+  const model = process.env.SANDBASE_MODEL ?? SANDBASE_MODEL;
+  try {
+    const data = await traceLLMCall<{
+      model?: string;
+      choices?: { message?: { content?: string } }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    }>(
+      {
+        actionName: "sandbase.chat",
+        agentName: "City remix",
+        provider: "sandbase",
+        model,
+        maxTokens: 8000,
+        temperature: 0.4,
+        inputMessages: [{ role: "user", parts: [{ type: "text", content: prompt }] }],
+      },
+      async () => {
+        const res = await fetch(SANDBASE_ENDPOINT, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: "user", content: prompt }],
+            // Reasoning-model headroom: M3.1 flash spends a variable
+            // reasoning_content budget before emitting content — 1400 starved
+            // it to finish_reason "length" with an empty answer. The JSON
+            // itself is ~300 tokens; the rest is the model's scratchpad.
+            max_tokens: 8000,
+            temperature: 0.4,
+          }),
+        });
+        if (!res.ok) throw new Error(`sandbase ${res.status}`);
+        return (await res.json()) as {
+          model?: string;
+          choices?: { message?: { content?: string } }[];
+          usage?: { prompt_tokens?: number; completion_tokens?: number };
+        };
+      },
+      (d): LlmUsage => ({
+        inputTokens: d.usage?.prompt_tokens,
+        outputTokens: d.usage?.completion_tokens,
+        responseModel: d.model,
+      }),
+      (d) => d.choices?.[0]?.message?.content,
+    );
+    const raw = data.choices?.[0]?.message?.content;
+    const parsed = raw ? parsePack(raw) : null;
+    if (!parsed) return { ok: false, error: `unparseable completion: ${JSON.stringify(data).slice(0, 300)}` };
+    return { ok: true, json: parsed };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "sandbase threw" };
+  }
 }
 
 // Backfill `cast` onto a cached pack without re-minting it — the v2 packs

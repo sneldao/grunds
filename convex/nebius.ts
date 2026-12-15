@@ -129,18 +129,66 @@ async function cachedNebiusChat(
   }
 }
 
+// Nebius is often down or unfunded — serve the same prose through the
+// OpenAI-compatible chain (OpenAI → Venice). Returns null when every
+// provider fails; callers keep their templated fallback.
+async function openaiFallback(
+  prompt: string,
+  maxTokens: number,
+  agentName: string,
+): Promise<NebiusInferenceResult | null> {
+  const t0 = Date.now();
+  try {
+    const served = await chat(prompt, maxTokens, agentName);
+    return {
+      fallback: false,
+      cached: false,
+      model: served.model,
+      text: served.text,
+      latencyMs: Date.now() - t0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 // Generate an enhanced Roaster's Letter using Nebius Token Factory inference
 export const enhanceLetterNebius = action({
   args: { body: v.string(), force: v.optional(v.boolean()) },
   handler: async (ctx, args): Promise<NebiusInferenceResult> => {
-    return await cachedNebiusChat(
+    // Idris remembers past letters (Supermemory) — he can reference whether
+    // his earlier market calls landed. No-op without SUPERMEMORY_API_KEY.
+    const memories = await ctx.runAction(api.supermemory.recall, {
+      name: "Roaster Idris",
+      query: args.body.slice(0, 300),
+      limit: 3,
+    });
+    const memoryBlock = memories.length
+      ? `\n\nWhat you remember writing before: ${memories.map((m) => `- ${m}`).join("; ")}.`
+      : "";
+    const prompt =
+      `You are Idris, a London coffee roaster writing to a café owner you supply. ` +
+      `Rewrite this day-note in your voice in under 120 words. Keep every number and fact intact. ` +
+      `No headers, no sign-off.\n\n${args.body}${memoryBlock}`;
+    let result = await cachedNebiusChat(
       ctx,
       `nebius:letter:v1:${hashKey(args.body)}`,
-      `You are Idris, a London coffee roaster writing to a café owner you supply. Rewrite this day-note in your voice in under 120 words. Keep every number and fact intact. No headers, no sign-off.\n\n${args.body}`,
+      prompt,
       220,
       args.body,
       args.force ?? false,
     );
+    if (result.fallback) {
+      result = (await openaiFallback(prompt, 220, "Roaster's Letter")) ?? result;
+    }
+    if (!result.cached && !result.fallback && result.text && result.text !== args.body) {
+      await ctx.runAction(api.supermemory.remember, {
+        name: "Roaster Idris",
+        content: `Letter: "${result.text.slice(0, 400)}"`,
+        id: `letter-${hashKey(`${args.body}|${result.text}`)}`,
+      });
+    }
+    return result;
   },
 });
 
@@ -182,19 +230,7 @@ export const regularGossipNebius = action({
     // OpenAI-compatible chain (OpenAI → Venice). Patron memory still
     // applies; the templated line remains the last resort.
     if (result.fallback) {
-      const t0 = Date.now();
-      try {
-        const served = await chat(prompt, 40, `${args.name} (patron)`);
-        result = {
-          fallback: false,
-          cached: false,
-          model: served.model,
-          text: served.text,
-          latencyMs: Date.now() - t0,
-        };
-      } catch {
-        // keep the templated fallback
-      }
+      result = (await openaiFallback(prompt, 40, `${args.name} (patron)`)) ?? result;
     }
     if (!result.cached && !result.fallback && result.text && result.text !== templated) {
       await ctx.runAction(api.supermemory.remember, {

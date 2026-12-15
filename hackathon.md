@@ -16,9 +16,24 @@
 - **Auth:** none
 - **AI models:** meta-llama/Llama-3.3-70B-Instruct via Nebius Token Factory (live), gpt-4o-mini via OpenAI (`wireWhy` — the Wire's "why this matters" line; provider chain `OPENAI_*` → `OPENAI_FALLBACK_*` so any OpenAI-compatible endpoint covers outages; falls back empty when key-gated), minimax/minimax-m3.1-flash via SandBase (`convex/city.ts` — ?city locality packs, live), Mint (mint.gg) 3D model generation (`convex/mint.ts` → `tripoAssets`, powering the generative district; the Tripo v3 adapter `convex/tripo.ts` is wired + key-ready but idle pending credits)
 - **Started:** 2026-09-05T20:48:27Z
-- **Last updated:** 2026-12-15T07:25:00Z
+- **Last updated:** 2026-12-16T12:50:00Z
 
 ## Log
+
+### 2026-12-16 - Agent-pipeline alignment pass; all prose providers unfunded
+
+- Completed Sentry coverage: `city.ts` `askSandBase` now emits
+  `sandbase.chat` / "City remix" `gen_ai.chat` spans — every LLM surface
+  in the codebase is traced. Partner/agent map documented in
+  `docs/agent-pipeline.md`.
+- `enhanceLetterNebius`: Roaster Idris now has Supermemory recall/remember
+  ("Roaster Idris" namespace) like the patrons, plus an OpenAI→Venice
+  fallback chain shared via `openaiFallback()`.
+- Provider health finding: all prose paths were simultaneously dead —
+  Nebius credits exhausted + `Llama-3.3-70B` deprecated in Token Factory,
+  Venice 402 (out of credits), OpenAI key 401. The templated fallback
+  chain held and Sentry error spans made the outage visible. Game plays
+  identically; restoring any one provider brings live prose back.
 
 ### 2026-12-15 - Supermemory patron memory (Build Break partner)
 

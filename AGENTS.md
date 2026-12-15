@@ -117,8 +117,14 @@
   `payload.length` (UTF-16 units) — non-ASCII prompts/outputs made the
   relay 400 with "missing newline after header or payload". Also parse
   the DSN lazily per call; Convex isolates stay warm across env changes.
-- Not yet traced: city.ts SandBase calls, LLM surfaces that don't route
-  through openai.chat/nebius.chat.
+- city.ts `askSandBase` is traced too (`sandbase.chat`, "City remix"
+  agent) — every LLM surface now emits `gen_ai.chat`. Full partner/agent
+  map in `docs/agent-pipeline.md`.
+- Provider health note (Dec 16): all prose providers were simultaneously
+  unfunded — Nebius credits exhausted + `Llama-3.3-70B` deprecated,
+  Venice 402, OpenAI key 401. The templated fallback chain held; the
+  Sentry error spans made it visible. Re-funding any one restores live
+  prose; `OPENAI_FALLBACK_*` can point at any OpenAI-compatible endpoint.
 
 ## Supermemory patron memory (Build Break partner, Dec 15)
 
