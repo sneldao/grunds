@@ -7,18 +7,64 @@
 - **What it does:** A live 3D coffee-district economy game where players run café stands and patron cohorts with persistent memory buy on price, events, and gossip.
 - **Live app:** https://grunds.trustfall.xyz (public domain; Vercel `grunds-proxy`
   serves the site itself — only the `/sync`·`/district`·`/franchise`·`/city`·`/ai`·`/agentmail`·`/revenuecat`
-  prefixes proxy to https://striped-anaconda-746.convex.site, still live itself)
+  prefixes proxy to https://descriptive-ram-190.convex.site)
 - **Repo:** https://github.com/sneldao/grunds
 - **Frontend:** Vercel static hosting (Convex static hosting as fallback mirror)
-- **Convex deployment:** https://striped-anaconda-746.convex.cloud
+- **Convex deployment:** https://descriptive-ram-190.convex.cloud
 - **Components:** @convex-dev/static-hosting
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions (live: /ai/letter, /ai/research, /ai/gossip, /ai/worldspec, /sync/*, /agentmail/webhook, /agentmail/inbox, /district/kit, /district/ensure, /city/pack, /tripo/webhook), crons, static hosting
 - **Auth:** none
 - **AI models:** meta-llama/Llama-3.3-70B-Instruct via Nebius Token Factory (live), gpt-4o-mini via OpenAI (`wireWhy` — the Wire's "why this matters" line; provider chain `OPENAI_*` → `OPENAI_FALLBACK_*` so any OpenAI-compatible endpoint covers outages; falls back empty when key-gated), minimax/minimax-m3.1-flash via SandBase (`convex/city.ts` — ?city locality packs, live), Mint (mint.gg) 3D model generation (`convex/mint.ts` → `tripoAssets`, powering the generative district; the Tripo v3 adapter `convex/tripo.ts` is wired + key-ready but idle pending credits)
 - **Started:** 2026-09-05T20:48:27Z
-- **Last updated:** 2026-11-21T18:00:00Z
+- **Last updated:** 2026-12-15T07:25:00Z
 
 ## Log
+
+### 2026-12-15 - 2c6b481 - Sentry agent tracing via direct envelopes
+
+- `convex/sentryEnvelope.ts` posts Sentry transaction envelopes over
+  `fetch` — the JS SDK needs Node APIs the default runtime lacks, and
+  `"use node"` would cascade through the LLM import graph. Each call is a
+  transaction with one `gen_ai.chat` child span (`gen_ai.*` attributes per
+  Sentry's manual-instrumentation contract). Env-gated on `SENTRY_DSN`;
+  unset = no-op, 2s-capped so tracing can't stall play.
+- Wired into `openai.chat` per provider attempt (fallback failures become
+  error spans) and `nebius.chat`. Deployed to dev; prod awaits a DSN.
+
+### 2026-12-15 - Tooling paths repointed; Build Break opportunity noted
+
+- `tools/*.mjs` ROOT constants moved from `Dev/grunds` to
+  `Dev/games/grunds` after the workspace tidy; `docs/buildbreak.md` records
+  the Convex Build Break (buildbreak.sh) fit assessment.
+
+### 2026-11-26 - Sonilo-generated café soundbank
+
+- `web/assets/audio/sonilo/` adds generated music beds and SFX (espresso
+  pull, cup clink, doorbell, café day bed, jazz lunch) with an
+  `AUDIO_MANIFEST.md`; the design doc records beds-by-place/time, the jazz
+  gap, and the gossip-swell signature.
+
+### 2026-11-21 (4) - Dev→prod Convex cutover: descriptive-ram-190 serves live
+
+- All 8,642 documents, functions, and env vars migrated from dev
+  `striped-anaconda-746` to prod `descriptive-ram-190`; Vercel rewrites and
+  the share-link fallback repointed with the public URL unchanged. Prod
+  generation verified end-to-end (describe → Grove persist). Note:
+  `deploy:site`'s `convex dev --once` no longer reaches live functions —
+  prod needs `convex deploy`.
+
+### 2026-11-21 (3) - Row hardening: street grade, hidden curation, remodel verb
+
+- Loader `grade:'street'` pass kills the PBR gloss tell on generated stands;
+  `franchises.hidden`/`hiddenReason` (env-gated `ROW_MOD_TOKEN`) lets the
+  lot read vacant and re-describing clears it. `describe` accepts
+  `remodel=1` on standing builds — new words, new key, deed preserved,
+  `FRANCHISE_REMODEL_MAX` 2 then 'settled'; a failed remodel never repoints
+  the lot. Prompt blocklist + real-https image-URL hygiene.
+- `/streets` capped at the 240 newest stands (last unbounded read); GET
+  routes send Cache-Control, poll routes stay uncached. Phase 2 verified
+  live on prod (seed 777001: describe → Grove persist, idempotent describe,
+  prompt rejections, remodel deed preservation).
 
 ### 2026-11-21 (2) - Storage audit + Grove-first persist: the meters close out
 

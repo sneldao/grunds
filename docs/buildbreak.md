@@ -36,9 +36,11 @@ Gaps before submitting:
 
 - Victoria VR entry is closed — confirm nothing in the repo/submission
   materials still references it as pending.
-- Add 1–2 more partner integrations so the stack reads clearly to judges:
-  **Sentry** (error monitoring — cheapest, high signal) is the obvious first
-  add; Composio or Mastra could fit the agentmail/roaster's-letter loop.
+- ~~Add 1–2 more partner integrations~~ — **Sentry tracing landed Dec 15**
+  (`convex/sentryEnvelope.ts` + instrumented `openai.chat`/`nebius.chat`,
+  env-gated on `SENTRY_DSN`; see AGENTS.md "Sentry agent tracing"). Still
+  needs a Sentry project + DSN set on prod, and one more partner
+  (Composio/Mastra) for a fuller stack story.
 - README notes recent surface/lighting changes were **not yet deployed** —
   verify production state before submitting a live URL.
 - Keep `hackathon.md` updated per the Build Break skill.
