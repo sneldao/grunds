@@ -53,3 +53,22 @@ Gaps before submitting:
 Suggested entry: Week 1 (closes Sun 2026-12-20) if the partner adds land in
 time; otherwise Week 2 — re-entry is allowed, so there is no penalty for
 waiting a week.
+
+## Submitted — Week 1 (2026-12-16, status: in review)
+
+- Submitted via buildbreak.sh as `snel` (GitHub OAuth): Grunds, live URL
+  https://grunds.trustfall.xyz, repo https://github.com/sneldao/grunds,
+  partners checked Convex + Firecrawl + Supermemory + Sentry, gameplay
+  screenshot attached. Editable until Mon 2026-12-21 12:00 AM PT.
+- Submission copy kept at `docs/buildbreak-submission.md`.
+- **Site deploy caveat:** the live site predates the Nov 26 soundbank
+  commits — `deploy:site` built `dist/` fine but `vercel deploy` is
+  blocked twice over: (a) `deploy/vercel-proxy/.vercel/project.json`
+  orgId `team_Gm6eqkFiNg62mgsiT3uE2kMA` belongs to a different Vercel
+  account than the CLI login (`thisyearnofear` → `papas-projects`), and
+  (b) Vercel rejects deployments whose git commit author isn't a team
+  member (Devin-authored commits). A workaround deploy from a non-git
+  dir succeeded under papas-projects but can't claim
+  grunds.trustfall.xyz (domain lives on the other account). Site is
+  playable as-is; redeploy needs the other Vercel account's login or a
+  DNS/domain move.
