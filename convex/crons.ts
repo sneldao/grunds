@@ -55,4 +55,12 @@ crons.hourly(
   {},
 );
 
+// Meshy tasks (v2 webhooks exist but polling IS the completion path here).
+crons.hourly(
+  "meshy-task-reaper",
+  { minuteUTC: 50 },
+  internal.meshy.reaper,
+  {},
+);
+
 export default crons;

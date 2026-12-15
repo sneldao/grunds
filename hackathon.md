@@ -20,6 +20,25 @@
 
 ## Log
 
+### 2026-12-16 - Meshy runtime builder (describe-path middle leg)
+
+- `convex/meshy.ts`: API v2 `text-to-3d` — `meshy-t2.5` Smart Topology
+  (15k faces, Meshy's game-asset recipe) + `meshy-7` PBR textures with
+  the stand prompt doubling as `texture_prompt`. GLB-only, polling
+  completion via `/openapi/v2/tasks/{id}` (webhooks unused), hourly
+  `meshy-task-reaper` cron, `meshy:`-namespaced keys in tripoAssets,
+  `gen_ai.execute_tool` traced as "Generative district".
+- `franchise.describe` chain is now Rodin → Meshy → Tripo for text
+  prompts; `builder` arg pins ("rodin"/"meshy") or skips ("tripo").
+  statusLive nudges dispatch per-provider; `MESHY_API_KEY` set on dev
+  + prod, `MESHY_DAILY_BUDGET` default 4.
+- BLOCKER found on first live test: the Meshy account is on the free
+  plan — API task creation returns "Task creation on the free plan is
+  no longer supported" (300-credit balance exists but can't be spent
+  via API). The leg degrades cleanly to Tripo exactly as designed —
+  verified end-to-end. Activates the moment the plan is upgraded;
+  same gate applies to offline `tools/vendor-meshy.mjs` generation.
+
 ### 2026-12-16 - Five-deep prose fallback chain; live prose restored at $0
 
 - `openai.chat` provider chain extended: OpenAI → Venice → **SandBase**

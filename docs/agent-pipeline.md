@@ -38,7 +38,7 @@ dawn crons (Convex)
 | Supermemory | per-actor long-term memory (patrons + Idris) | `convex/supermemory.ts` |
 | SandBase | city-pack locality LLM + prose fallback leg (DeepSeek V4.1 Flash) | `convex/city.ts`, `convex/openai.ts` |
 | OpenRouter | last-resort prose fallback, `:free` models only | `convex/openai.ts` |
-| Meshy/Tripo/Rodin/Mint | 3D asset generation | `convex/{tripo,rodin,mint}.ts`, `web/assets/meshy/` |
+| Meshy | 3D generation — runtime describe-path builder (text-to-3d, Smart Topology + PBR) AND offline vendored street assets | `convex/meshy.ts`, `tools/vendor-meshy.mjs`, `web/assets/meshy/` |
 
 ## Tracing contract
 

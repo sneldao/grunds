@@ -289,7 +289,16 @@
   refs for exactly this). Prompt/byline hygiene: FRANCHISE_BLOCKLIST on
   word prompts + signatures; image inputs must be real https URLs (no
   userinfo, dotted host).
-- Meshy (offline asset source, never runtime): `tools/vendor-meshy.mjs`
+- Meshy is BOTH an offline asset source AND a runtime builder (Dec 16):
+  `convex/meshy.ts` is the describe-path middle leg — franchise.describe
+  chains Rodin → Meshy → Tripo for text prompts (`builder` arg pins or
+  skips legs: "tripo"|"rodin"|"meshy"). API v2 `text-to-3d` with
+  `meshy-t2.5` Smart Topology (15k faces) + `meshy-7` PBR textures;
+  GLB-only, polling completion (webhooks unused), `meshy:`-namespaced
+  keys in tripoAssets, hourly `meshy-task-reaper` cron, `gen_ai.execute_tool`
+  traced. Env: `MESHY_API_KEY` (dev+prod set), `MESHY_DAILY_BUDGET`
+  (default 4 — account balance ~300 credits is the real ceiling).
+- Meshy (offline asset source): `tools/vendor-meshy.mjs`
   generates via the Meshy API into `web/assets/meshy/` + manifest.json.
   Key: `MESHY_API_KEY` in `.env.local`. Defaults follow Meshy's game-asset
   guidance — `meshy-t2`/`meshy-t2.5` Smart Topology + `meshy-n1` textures;

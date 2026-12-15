@@ -3,13 +3,14 @@ import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import { assetKey, NUDGE_MS, type GenerateSpec } from "./tripo";
 import { RODIN_FACE_TARGET, RODIN_MODEL, rodinKey, type RodinSpec } from "./rodin";
+import { MESHY_AI_MODEL, MESHY_POLYCOUNT, MESHY_TEXTURE_MODEL, meshyKey, type MeshySpec } from "./meshy";
 import { hashKey } from "./apiCache";
 import { tripoSlotSeed, TRIPO_MODEL, TRIPO_NEGATIVE } from "./district";
 
 // The Franchise (TRIPOTHON.md Tier B): the player's own words become
 // geometry on The Row — and now the WHOLE row is buildable. Three vacant
 // storefronts unlock across the campaign (day 3, 4, 5); each one described
-// becomes a real generation — Rodin first, Tripo fallback — that pays a
+// becomes a real generation — Rodin → Meshy → Tripo — that pays a
 // rent line on the day receipt.
 // This is the entry's tool-track money shot: gameplay depends on the tool,
 // not the other way round.
@@ -140,6 +141,24 @@ export function rodinFranchiseKey(seed: number, lot: string, prompt: string): st
   return rodinKey(rodinSpec(seed, lot, prompt));
 }
 
+// Meshy twin: same house-framed words, Smart Topology face budget, and the
+// same words double as texture_prompt so meshy-7 paints what the prompt
+// describes. `meshy:`-namespaced key — a third cached twin per stand.
+export function meshySpec(seed: number, lot: string, prompt: string): MeshySpec {
+  const framed = `${prompt}${FRANCHISE_FRAME}`;
+  return {
+    prompt: framed,
+    model: MESHY_AI_MODEL,
+    polycount: FRANCHISE_FACE_LIMIT,
+    textureModel: MESHY_TEXTURE_MODEL,
+    texturePrompt: framed.slice(0, 800),
+  };
+}
+
+export function meshyFranchiseKey(seed: number, lot: string, prompt: string): string {
+  return meshyKey(meshySpec(seed, lot, prompt));
+}
+
 // What the stand is FOR, chosen deliberately on the lease card — not
 // inferred from the words and never part of the asset key, so the same
 // geometry can serve any purpose. Absent (legacy rows) means no bonus:
@@ -229,9 +248,11 @@ export const statusLive = action({
     for (const t of tasks) {
       if (now - t.createdAt >= NUDGE_MS) {
         // The nudge dispatches on the row's provider — a Rodin task asks
-        // Rodin, a Tripo task asks Tripo.
+        // Rodin, a Meshy task asks Meshy, a Tripo task asks Tripo.
         if (t.provider === "rodin")
           await ctx.runAction(internal.rodin.pollTask, { taskId: t.taskId });
+        else if (t.provider === "meshy")
+          await ctx.runAction(internal.meshy.pollTask, { taskId: t.taskId });
         else await ctx.runAction(internal.tripo.pollTask, { taskId: t.taskId });
       }
     }
@@ -274,8 +295,9 @@ export const describe = action({
     day: v.number(),
     purpose: v.optional(v.string()),
     byline: v.optional(v.string()),
-    // Escape hatch: `tripo` skips the Rodin attempt (mirrors the
-    // ?district=tripo routing). Absent means Rodin first, Tripo fallback.
+    // Escape hatch: absent = Rodin → Meshy → Tripo; "tripo" skips the text
+    // builders entirely, "rodin"/"meshy" pin the chain to that builder then
+    // Tripo (mirrors the ?district= routing flags).
     builder: v.optional(v.string()),
     // Renovation: only honoured on a lot whose build already succeeded —
     // the same pipeline runs new words under a new key and the record
@@ -345,12 +367,22 @@ export const describe = action({
     const specJson =
       specRes && !specRes.fallback && specRes.spec ? JSON.stringify(specRes.spec) : undefined;
     const specObj = specRes && !specRes.fallback ? (specRes.spec as Record<string, unknown> | null) : null;
-    // Player words grow through Rodin first (in-engine proof stands on the
-    // pavement); photo prompts stay on Tripo — image-to-3D is its path and
-    // unproven on Rodin. A Rodin miss (no key, budget, upstream) falls
-    // through to the Tripo call below, so the chain is Rodin → Tripo →
-    // the client's instant archetype — a described lot is never left empty.
-    if (!isImageInput(prompt) && args.builder !== "tripo") {
+    // Player words grow through the builder chain (Rodin → Meshy → Tripo);
+    // photo prompts stay on Tripo — image-to-3D is its path and unproven on
+    // the text builders. A builder miss (no key, budget, upstream) falls
+    // through to the next, so a described lot is never left empty.
+    // `builder` is the escape hatch: "tripo" skips straight to Tripo,
+    // "rodin"/"meshy" pin the chain to that builder then Tripo.
+    const builderOrder: ("rodin" | "meshy")[] = isImageInput(prompt)
+      ? []
+      : args.builder === "tripo"
+        ? []
+        : args.builder === "rodin"
+          ? ["rodin"]
+          : args.builder === "meshy"
+            ? ["meshy"]
+            : ["rodin", "meshy"];
+    if (builderOrder.includes("rodin")) {
       const rspec = rodinSpec(args.seed, args.lot, prompt);
       const r = await ctx.runAction(api.rodin.generate, {
         prompt: rspec.prompt,
@@ -378,6 +410,40 @@ export const describe = action({
           spec: specObj,
           standName: typeof specObj?.name === "string" ? specObj.name.slice(0, 48) : null,
           claimed: true, remodeled: renovating || undefined, modelUrl: r.modelUrl ?? null, error: r.error,
+        };
+      }
+    }
+    // Meshy middle leg: Smart Topology + meshy-7 PBR textures — Meshy's own
+    // game-asset recipe, and the named partner's runtime proof.
+    if (builderOrder.includes("meshy")) {
+      const mspec = meshySpec(args.seed, args.lot, prompt);
+      const m = await ctx.runAction(api.meshy.generate, {
+        prompt: mspec.prompt,
+        model: mspec.model,
+        polycount: mspec.polycount,
+        textureModel: mspec.textureModel,
+        texturePrompt: mspec.texturePrompt,
+      });
+      if (!m.fallback) {
+        const key = meshyFranchiseKey(args.seed, args.lot, prompt);
+        await ctx.runMutation(internal.franchise.record, {
+          seed: args.seed,
+          lot: args.lot,
+          key,
+          prompt,
+          day: args.day,
+          purpose: purpose ?? undefined,
+          byline: byline ?? undefined,
+          spec: specJson,
+          remodel: renovating || undefined,
+        });
+        return {
+          status: m.status, prompt,
+          purpose: renovating ? (mine?.purpose ?? purpose) : purpose,
+          byline: renovating ? (mine?.byline ?? byline) : byline,
+          spec: specObj,
+          standName: typeof specObj?.name === "string" ? specObj.name.slice(0, 48) : null,
+          claimed: true, remodeled: renovating || undefined, modelUrl: m.modelUrl ?? null, error: m.error,
         };
       }
     }
