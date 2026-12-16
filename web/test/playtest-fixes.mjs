@@ -52,7 +52,8 @@ test('the quiet clock and the held clock disagree — a held card is not quiet',
 });
 
 test('the loop gates the tick, the burst paths and the banked time on the hold', () => {
-  assert.ok(/const clockHeld = holdsClock\(\{/.test(main), 'the loop must derive the hold from the shared rule');
+  assert.ok(/const clockHeld = !headless && holdsClock\(\{/.test(main), 'the loop must derive the hold from the shared rule');
+  assert.ok(/Headless keeps its old clock/.test(main), 'headless fixtures must not freeze on a card');
   assert.ok(/if \(clockHeld\) acc = 0;/.test(main), 'banked tick debt must not spend on resume');
   assert.ok(/if \(started && !clockHeld && !closed/.test(main), 'the tick loop must obey the hold');
 });
@@ -132,9 +133,11 @@ test('the sign and the awning are driven from main, not hardcoded', () => {
 
 // ---- 4. the patron speaks -----------------------------------------------------
 
-test('"Say hello" answers in the card instead of closing it', () => {
-  assert.ok(/momentSaid\(m, castReplyLine\(m\.name/.test(main), 'the counter greeting must land a line');
-  assert.ok(/function momentSaid\(/.test(main));
+test('"Say hello" lands the reply where the player is looking', () => {
+  assert.ok(/momentSpeak\(m, castReplyLine\(m\.name/.test(main), 'the greeting must carry a line');
+  assert.ok(/function momentSpeak\(m, line\) \{\s*\n\s*if \(line\) \{ try \{ fx\.toast\(line, 'good'\); \} catch \{\} \}/.test(main),
+    'the line has to reach the toast rail — a world bubble alone was missable');
+  assert.ok(/momentAct\(m\);\s*\n\}/.test(main.split('function momentSpeak')[1]), 'and the card still closes');
   assert.ok(/const CAST_HELLO = \{/.test(main), 'each regular needs a voice');
 });
 
