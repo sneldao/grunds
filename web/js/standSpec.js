@@ -42,6 +42,26 @@ export const ARCH_NAMES = {
   grabAndGo: 'The Quick Counter', pastry: 'The Pastry Counter',
   community: 'The Front Room', market: 'The Market Pitch',
 };
+// What a described stand looks like — not just what it pulls. The awning and
+// the sign are the only two surfaces the street reads from across the road, so
+// the archetype gets to choose them. A late-night counter should never wear the
+// same brass-and-cream as a pastry case: the words bought a world, and the
+// world has to show it.
+export const ARCHETYPE_LOOK = {
+  nightEats:    { a: '#3b1f28', b: '#efe6d3', sign: '#efe6d3', signBg: '#241218' },   // oxblood + cream
+  studyHall:    { a: '#4d6b45', b: '#efe6d3', sign: '#efe6d3', signBg: '#1d2a1c' },   // matcha + cream
+  thirdPlace:   { a: '#2f4f43', b: '#e8dfc9', sign: '#efe6d3', signBg: '#1d2a24' },   // the house green
+  singleOrigin: { a: '#2a2622', b: '#e6dbc4', sign: '#d8b96a', signBg: '#191612' },   // charcoal + brass
+  grabAndGo:    { a: '#26384d', b: '#f0e9da', sign: '#efe6d3', signBg: '#141d28' },   // navy + cream
+  pastry:       { a: '#8a5a4a', b: '#f2e6d8', sign: '#efe6d3', signBg: '#3a2019' },   // blush + cream
+  community:    { a: '#6b4a2f', b: '#efe6d3', sign: '#efe6d3', signBg: '#2a1b10' },   // tobacco + cream
+  market:       { a: '#7a6a2a', b: '#f0e9da', sign: '#efe6d3', signBg: '#2b2408' },   // olive + cream
+  DEFAULT:      { a: '#2f4f43', b: '#e8dfc9', sign: '#efe6d3', signBg: '#1d2a24' },
+};
+export function lookForArchetype(id) {
+  return ARCHETYPE_LOOK[id] || ARCHETYPE_LOOK.DEFAULT;
+}
+
 export const SPEC_PULL_CAP = 0.6;   // combined lift across all standing specs
 export const SPEC_PULL_MAX = 0.3;   // one spec can never pull harder than this
 

@@ -344,6 +344,31 @@ export function buildWorld(scene, renderer, lite, opts = {}) {
   const doorAwning = new THREE.Group(); cafe.add(doorAwning);
   const doorAwnTex = awning('#c9a227', '#efe6d3'); doorAwnTex.repeat.set(1.35, 1);
   const doorAwnMat = new THREE.MeshStandardMaterial({ map: doorAwnTex, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
+  // The stand wears its own name and its own awning. Somebody who typed "a
+  // candlelit basement bar with vinyl records" should not end up standing in a
+  // brass-and-cream coffee shop with GRUNDS over the door — the described world
+  // is the hook, so the frontage has to answer to it.
+  W.setStandLook = ({ name, look } = {}) => {
+    if (name) {
+      const txt = String(name).toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 20);
+      if (txt) {
+        // long names drop a size so the board never clips its own lettering
+        const font = txt.length > 14 ? '600 34px Georgia, serif' : '600 44px Georgia, serif';
+        const tex = shopSign(txt, look && look.sign, look && look.signBg, font);
+        if (signMat.map && signMat.map.dispose) signMat.map.dispose();
+        signMat.map = tex; signMat.emissiveMap = tex; signMat.needsUpdate = true;
+      }
+    }
+    if (look && look.a && look.b) {
+      const main = awning(look.a, look.b);
+      if (awnMat.map && awnMat.map.dispose) awnMat.map.dispose();
+      awnMat.map = main; awnMat.needsUpdate = true;
+      const door = awning(look.a, look.b); door.repeat.set(1.35, 1);
+      if (doorAwnMat.map && doorAwnMat.map.dispose) doorAwnMat.map.dispose();
+      doorAwnMat.map = door; doorAwnMat.needsUpdate = true;
+    }
+  };
+
   // canopy slopes down toward the pavement; a short valance hangs the scallops
   // where the street can see them, clear of the window lettering below.
   const doorAwnX = -4.9, doorAwnW = 3.6;

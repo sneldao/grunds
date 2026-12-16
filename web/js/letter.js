@@ -37,6 +37,10 @@ function rumourLine(s) {
   // drought weight). Say it plainly the morning after — the signal is worth
   // acting on only if the player knows it exists.
   if ((s.mode || 'planning') !== 'planning' || s.event?.id !== 'rumour_frost') return '';
+  // If he already remembers you ignoring the last one, the frost isn't news —
+  // idrisAdviceLine carries it, and saying both put a forecast and a scolding
+  // about the same event in one letter.
+  if ((s.idris?.ignoredAdvice || 0) > 0) return '';
   return 'That rumour hasn’t gone away — today’s deck leans cold. A contract is cheap insurance while it’s still talk.';
 }
 function reputationLine(s) {
@@ -145,6 +149,19 @@ function idrisLoyalLine(s) {
   if (!m || !m.loyal) return '';
   return `You’ve taken my cover ${m.contractsTaken} times now. I remember my friends — when the frost comes, you’ll hear it from me first.`;
 }
+function closingLine(s) {
+  // The sign-off is the last thing read before the dawn card, so it carries the
+  // pull into tomorrow. It used to be one constant sentence, every night.
+  const balked = s.balked ?? 0, sold = s.sold ?? 0;
+  const total = sold + balked;
+  const ratio = total ? balked / total : 0;
+  const debt = s.debt || 0;
+  if (s.day >= CAMPAIGN.days) return 'That’s the week on paper. Come by the belt and I’ll pour you one.';
+  if (debt > 0 && ratio > 0.2) return 'You’re in my tab and the street isn’t happy. Fix one of those tomorrow and I’ll keep my mouth shut.';
+  if (sold > 0 && ratio <= 0.02) return 'That’s the day on paper. Do it again tomorrow and I’ll start believing it.';
+  if (balked > 0) return 'That’s the day on paper. Tomorrow’s board lands at dawn — and I’ll tell you what I saw.';
+  return 'That’s the day on paper. Tomorrow’s board lands at dawn.';
+}
 function greeting(e) {
   const t = e?.tier || 'calm';
   if (t === 'cata') return 'I’m writing before the market and I’m already sorry.';
@@ -154,11 +171,37 @@ function greeting(e) {
   return 'Morning. Quiet on the board.';
 }
 
+// A letter with suppressed lines used to leave two and three blank lines in a
+// row, which reads like a template missing its parts. Collapse the runs.
+function tidyBody(lines) {
+  const out = [];
+  for (const raw of lines) {
+    const l = raw == null ? '' : String(raw);
+    if (l === '') {
+      if (out.length && out[out.length - 1] !== '') out.push('');
+      continue;
+    }
+    out.push(l);
+  }
+  while (out.length && out[out.length - 1] === '') out.pop();
+  return out.join('\n');
+}
+
 export function composeLetter(s) {
   const e = s.event || {};
   const rose = (s.index - 1);
   const contract = s.contract;
   const mode = s.mode || 'planning';
+  // Once Idris is scolding you for ignoring a frost, the frost cannot still be
+  // "building" three lines later. Same event, past tense.
+  const frostPast = (s.idris?.ignoredAdvice || 0) > 0;
+  const marketLine = (() => {
+    if (mode === 'planning' && e.head) return `Previous close: ${e.head}`;
+    const line = e.line || '';
+    if (line && frostPast && /frost|cold front/i.test(line))
+      return 'That cold front I flagged did build — the board paid for it, and so did you.';
+    return line;
+  })();
   const extraFee = s.extraFee || 0;
   const cover = id => hedgeTerms(id, extraFee);
   const sizing = `A contract locks the board price for the cups it covers — no shortage, no waste; what it doesn’t cover you buy at the spot. Light ${cover('contract_light').units} cups, standard ${cover('contract').units}, heavy ${cover('contract_heavy').units}. Fees ride on your tab until you settle.`;
@@ -183,17 +226,24 @@ export function composeLetter(s) {
     from: LETTER.from,
     sign: LETTER.sign,
     head: e.head || 'A NOTE FROM YOUR ROASTER',
-    body: [
+    // Grouped, not stacked: the day first (in his voice), then the market, then
+    // the money, then the sign-off. The old order interleaved them, which is
+    // what made a letter with good lines read like stapled sentences.
+    body: tidyBody([
       s.player ? `Dear ${s.player},` : '',
       mode === 'review' ? `Day ${s.day} closed.` : `Day ${s.day} of ${CAMPAIGN.days}. ${greeting(e)}`,
-      mode === 'planning' && e.head ? `Previous close: ${e.head}` : (e.line || ''),
+      marketLine,
+      '',
+      performance(s),
+      idrisRoastLine(s),
+      idrisRegularLine(s),
       '',
       boardLine,
       tapeLine(s),
       mode === 'planning' ? sizing : '',
       coverage,
       extraFee > 0 ? `The COD invoice rides along — +${gbp(extraFee)} on the next contract fee.` : '',
-      performance(s),
+      '',
       debtLine(s),
       driftLine(s),
       rumourLine(s),
@@ -202,14 +252,12 @@ export function composeLetter(s) {
       reputationLine(s),
       idrisCoverLine(s),
       idrisAdviceLine(s),
-      idrisRoastLine(s),
-      idrisRegularLine(s),
       idrisLoyalLine(s),
       '',
       mode === 'planning'
         ? (s.player ? `What do you want to do, ${s.player}?` : 'What do you want to do?')
-        : 'That’s the day on paper. Tomorrow’s board lands at dawn.',
-    ].join('\n'),
+        : closingLine(s),
+    ]),
     actions: mode === 'planning' ? [
       { ...LETTER.actions[0], disabled: !!contract || overTab('contract_light'), explain: contract ? 'already contracted' : overTab('contract_light') ? 'tab limit — settle first' : explain('contract_light') },
       { ...LETTER.actions[1], disabled: !!contract || overTab('contract'), explain: contract ? 'already contracted' : overTab('contract') ? 'tab limit — settle first' : explain('contract') },
