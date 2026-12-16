@@ -21,8 +21,8 @@ const html = read('web/index.html');
 // ---- the cupping counter -----------------------------------------------------
 
 test('the cupping runs before the door opens, from day two, once a day', () => {
-  assert.ok(/if \(d >= 2 && !softDay\)\s*\n\s*momentEnqueue\('cup'/.test(main),
-    'the ritual must be gated off the soft opening and off day one');
+  assert.ok(/if \(d >= 2 && !softDay && !momentsTest\)\s*\n\s*momentEnqueue\('cup'/.test(main),
+    'the ritual must be gated off the soft opening, off day one, and off the moments harness');
   assert.ok(/`cup:\$\{d\}`/.test(main), 'one cupping per day, keyed by the day');
 });
 
@@ -46,7 +46,7 @@ test('three sips, and the right one comes from the roast not the dice', () => {
 test('the cupping card does not close on the first sip', () => {
   assert.ok(/\} else if \(m\.type === 'cup'\) \{/.test(main));
   assert.ok(/chooseCupReading\(m, sip\.key\)/.test(main), 'a sip must resolve the card, not dismiss it');
-  assert.ok(/momentSaid\(m, right/.test(main), 'Ruth answers the reading in the card');
+  assert.ok(/momentSpeak\(m, right/.test(main), 'Ruth answers the reading');
 });
 
 test('the reading lands on the receipt and resets every dawn', () => {

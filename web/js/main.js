@@ -3769,10 +3769,9 @@ function chooseCupReading(m, key) {
   cupVoice = { key, label, read: right ? 'right' : 'wrong' };
   cupVoiceBonus = right ? CUP_VOICE_GOOD : CUP_VOICE_BAD;
   try { analytics.track('cup_reading', { day, key, right, band: m.band }); } catch {}
-  momentSaid(m, right
+  momentSpeak(m, right
     ? 'Ruth sets the grind to match. “Then we pour it like that,” she says, and doesn’t look up.'
     : 'Ruth doesn’t argue. She pulls the shot long, and the day tastes like your description rather than the bean.');
-  fx.toast(right ? 'you read the roast right — a cleaner cup today' : 'the bar will pour what you called', right ? 'good' : 'warn');
 }
 
 // Ruth's own account of the day. She is the cosiest thing in the build and she
@@ -5363,7 +5362,7 @@ function startTradingDay(d) {
   // The cupping: from day 2, before the door opens. Reset first so a bad read
   // never carries into the next morning.
   cupVoice = null; cupVoiceBonus = 0;
-  if (d >= 2 && !softDay)
+  if (d >= 2 && !softDay && !momentsTest)
     momentEnqueue('cup', `cup:${d}`, {
       lot: LOT_CATALOG[lotState.house]?.name || lotState.house,
       band: cupBand(),
@@ -7680,6 +7679,14 @@ function castReplyLine(name, { returning = false } = {}) {
   const cold = r && r.op != null && r.op < -0.2 ? ' Said to the till rather than to you.' : '';
   return (returning ? `“${line}” — and then, because it's you: “Same again.”` : `“${line}”`) + cold;
 }
+// A greeting closes the card, but the line has to land where the player is
+// looking. The world bubble alone was missable — a playtest ran two days and
+// never heard a patron speak.
+function momentSpeak(m, line) {
+  if (line) { try { fx.toast(line, 'good'); } catch {} }
+  momentAct(m);
+}
+
 function momentSaid(m, line) {
   const body = $('moment-body'), row = $('moment-actions');
   if (row) { clearEl(row); row.appendChild(momentBtn('Got it', () => momentAct(m))); }
@@ -7707,13 +7714,13 @@ function momentShow(m) {
     b.textContent = `${castName(m.name)} is back.`;
     body.append(b, ` Giving you another chance after ${m.why}.`);
     if (!greetedToday.has(`cast:${m.name}`))
-      row.appendChild(momentBtn('Say hello', () => { greet({ name: m.name }, true, m.patron); momentSaid(m, castReplyLine(m.name, { returning: true })); }));
+      row.appendChild(momentBtn('Say hello', () => { greet({ name: m.name }, true, m.patron); momentSpeak(m, castReplyLine(m.name, { returning: true })); }));
     row.appendChild(momentBtn('Leave it', () => momentAct(m)));
   } else if (m.type === 'counter') {
     b.textContent = `${castName(m.name)} is at the counter.`;
     body.append(b, ` ${CAST_PROFILES[m.name] ? CAST_PROFILES[m.name].wants : ''}`);
     if (!greetedToday.has(`cast:${m.name}`))
-      row.appendChild(momentBtn('Say hello', () => { greet({ name: m.name }, true, m.patron); momentSaid(m, castReplyLine(m.name)); }));
+      row.appendChild(momentBtn('Say hello', () => { greet({ name: m.name }, true, m.patron); momentSpeak(m, castReplyLine(m.name)); }));
     row.appendChild(momentBtn(`Meet ${castName(m.name)}`, () => {
       const r = regulars.regulars[m.idx];
       if (r) openProfile({ name: r.name, stage: r.stage, visits: r.visits, drink: r.drink, events: r.events },
@@ -7946,7 +7953,9 @@ function loop(now) {
   const effSpeed = quietNow ? Math.min(1200, speed * QUIET_MUL) : speed;
   // A decision on screen stops the day. Without this the card's own TTL runs
   // out while the player reads it — 45 sim minutes is nine real seconds at 5×.
-  const clockHeld = holdsClock({ phase, paused, closed, modalOpen: !headless && !!modals.top(), cardVisible: !!momentActive });
+  // Headless keeps its old clock: scripted days and the moments harness advance
+  // through cards on purpose, and freezing them would deadlock every fixture.
+  const clockHeld = !headless && holdsClock({ phase, paused, closed, modalOpen: !!modals.top(), cardVisible: !!momentActive });
   if (clockHeld) acc = 0;   // no banked debt of ticks to spend on resume
   if (started && !clockHeld && !closed && !paused && !tutorialActive && schedule && phase === 'trading') {
     acc += dt * 1000 * impact.dtScale(nowSec);
