@@ -7686,17 +7686,6 @@ function momentSpeak(m, line) {
   if (line) { try { fx.toast(line, 'good'); } catch {} }
   momentAct(m);
 }
-
-function momentSaid(m, line) {
-  const body = $('moment-body'), row = $('moment-actions');
-  if (row) { clearEl(row); row.appendChild(momentBtn('Got it', () => momentAct(m))); }
-  if (body && line) {
-    const p = document.createElement('p');
-    p.className = 'moment-said';
-    p.textContent = line;
-    body.appendChild(p);
-  }
-}
 function momentAct(m) {
   try { analytics.track('moment_action', { type: m.type, day, dayMin }); } catch {}
   momentHide();
