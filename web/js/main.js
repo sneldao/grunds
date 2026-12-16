@@ -8,7 +8,7 @@ import { buildWorld, chalkPopScale } from './world.js';
 import { initDistrictGen, districtOptOut, districtPolyforkOpt, districtPolyforkExplicit } from './districtGen.js';
 import { pickClimate, climateBrief, climateRain, CLIMATES } from './climates.js';
 import { initFranchise, morningFranchiseLines } from './franchise.js';
-import { specForLot, specPullSum } from './standSpec.js';
+import { archetypeFor, lookForArchetype, specForLot, specPullSum } from './standSpec.js';
 import { resolveWorldSpec, refreshWorldSpec, worldSpecHash, WORLD_PROMPT_MAX } from './worldSpec.js';
 import { buildSky } from './sky.js';
 import { buildPostFX } from './postfx.js';
@@ -36,7 +36,7 @@ import { planAttendance, incidentCost, ABSENCE_WORD, rivalCrossNotice } from './
 import { streetForDay, boardLine, neighborQueues, ORIGINS, originDef, validOrigin, originKey, originPull, houseRead, rivalTells, planTheatre, theatreAt, capitalForDay, capitalDrinks } from './street.js';
 import { anchorFrom, resolveSnapshot, loadCachedSnapshot, cacheSnapshot, fetchMarketSnapshot, FRED_KEY_KEY } from './marketSnapshot.js';
 import { fetchCityWeather, loadCachedWeather, cacheWeather, cacheFresh, resolveClimate } from './weatherSnapshot.js';
-import { isQuiet, QUIET_MUL } from './pace.js';
+import { holdsClock, isQuiet, QUIET_MUL } from './pace.js';
 import { rushSpeed } from './paceNotice.js';
 import { touchPrimary } from './gestures.js';
 import { saveWeek, loadWeek, clearWeek, resumeLabel } from './weekSave.js';
@@ -1611,10 +1611,21 @@ function beats() {
   }
 }
 
+// The same three sentences every night is what killed the pull into day
+// three: the numbers moved, the words didn't. `rot` walks the phrasings so
+// consecutive evenings never read alike, and `tomorrow` now says something
+// about THIS wave instead of repeating the tutorial's advice back at you.
 function waveRead() {
   const waveN = waveServed + waveBalked;
   const ratio = waveN ? waveBalked / waveN : 0;
   const lever = prebatched ? 'prep' : repriced ? 'deal' : null;
+  const rot = (n) => (day + n) % 3;
+  const dryAt = waveStockoutAt
+    ? `${Math.floor(waveStockoutAt / 60)}:${String(waveStockoutAt % 60).padStart(2, '0')}`
+    : null;
+  const left = Math.max(0, ctx.batchUnits | 0);
+  const held = ratio <= 0.06, close = ratio <= 0.15;
+  const pick = (a) => a[rot(0)];
   const sub = !lever
     ? (!waveBalked
       ? 'The wave passed quietly.'
@@ -1624,20 +1635,28 @@ function waveRead() {
           ? 'The wave cost a few — a batch would have kept them.'
           : 'No pre-batch — the wave ate you.')
     : lever === 'deal'
-      ? (ratio <= 0.06 ? 'You held the line.' : ratio <= 0.15 ? 'The call paid off.' : 'Tough wave — the deal bought patience, not speed.')
-      : (ratio <= 0.06 ? 'You held the line.' : ratio <= 0.15 ? 'The call paid off.' : 'Tough wave — top up earlier tomorrow.');
+      ? (held ? pick(['You held the line.', 'The deal bought the queue its patience.', 'Cheap cups, and nobody walked.'])
+        : close ? pick(['The call paid off.', 'The deal did most of the work.', 'A few drifted — the price held the rest.'])
+          : pick(['Tough wave — the deal bought patience, not speed.', 'The price wasn\'t the problem; the bar was.', 'The deal was the wrong lever today.']))
+      : (held ? pick(['You held the line.', 'The batch took the wave and didn\'t blink.', 'Nobody left the queue.'])
+        : close ? pick(['The call paid off.', 'The batch earned its keep.', 'Nearly — the batch carried most of them.'])
+          : pick(['Tough wave — top up earlier tomorrow.', 'The batch ran out and the line noticed.', 'The bar couldn\'t keep up with the batch.']));
   const why = lever === 'prep'
-    ? `${waveBatchServed} batch cups poured${waveStockoutAt ? ` · the batch ran dry around ${Math.floor(waveStockoutAt / 60)}:${String(waveStockoutAt % 60).padStart(2, '0')}` : ` · ${ctx.batchUnits} left on the bar`}`
+    ? `${waveBatchServed} batch cups poured${waveStockoutAt ? ` · the batch ran dry around ${dryAt}` : ` · ${left} left on the bar`}`
     : lever === 'deal'
       ? `the ${fmt(ECON.matchaDeal)} deal cut queue-abandonment odds to a quarter — milk or card incidents can still lose orders`
       : 'every matcha poured made-to-order — four minutes a cup';
   const tomorrow = lever === 'prep'
-    ? 'tomorrow — prep again; top up in the wave once cups hit 8'
+    ? (waveStockoutAt
+      ? `tomorrow — the batch ran dry at ${dryAt}; buy it bigger, or top up in the wave once cups hit 8`
+      : (left > 20
+        ? `tomorrow — ${left} cups went unsold; buy a smaller batch and put the difference into the case`
+        : 'tomorrow — prep again; top up in the wave once cups hit 8'))
     : lever === 'deal'
       ? 'tomorrow — the deal trades speed for patience; pre-batch is the faster route'
       : 'tomorrow — prep before 14:00 buys speed · a price cut buys patience';
   const lines = [
-    `what happened — ${waveServed} served · ${waveBalked} walked`,
+    `what happened — ${waveServed} through the till · ${waveBalked} walked`,
     `why — ${why}`,
     tomorrow,
   ];
@@ -1935,12 +1954,12 @@ function closeDay() {
   rig.queued = null; rig.shot('matchcut', world);
   const total = served + servedRetail + balked;
   const ratio = total ? balked / total : 0;
-  let verdict;
-  if (balked <= 2 && served > 0) verdict = 'Not one cup lost. The street is yours.';
-  else if (ratio < 0.05) verdict = 'A good day on the floor.';
-  else if (ratio < 0.12) verdict = 'Held the line when it mattered.';
-  else if (ratio < 0.2) verdict = 'You fed the chain across the road.';
-  else verdict = 'The wave ate you alive.';
+  let verdict, mood;
+  if (balked <= 2 && served > 0) { verdict = 'Not one cup lost. The street is yours.'; mood = 'triumph'; }
+  else if (ratio < 0.05) { verdict = 'A good day on the floor.'; mood = 'good'; }
+  else if (ratio < 0.12) { verdict = 'Held the line when it mattered.'; mood = 'held'; }
+  else if (ratio < 0.2) { verdict = 'You fed the chain across the road.'; mood = 'rough'; }
+  else { verdict = 'The wave ate you alive.'; mood = 'disaster'; }
   if (batchWaste >= 12) verdict += ' You bought matcha the wave didn’t drink.';
   if (netToday < 0) verdict += ' The till went backward — the nut came due anyway.';
   // The tab has a fuse: warn when the week's position can't cover tomorrow's
@@ -1954,9 +1973,13 @@ function closeDay() {
   if (stand && stand.insolvent) verdict += ' ' + stand.cashLine;
   else if (worthNow < ops.total) verdict += ` The week so far is ${fmt(worthNow)} — today’s operating costs were ${fmt(ops.total)}.`;
   if (stand && stand.repShort) verdict += ' ' + stand.repLine;
-  if (prebatchHelped && waveBalked < 80) verdict += ' The notebook paid off.';
-  // the street talks back: coasting shows up as a sentence, not just a number
-  if (dtrace.after < 0.35) verdict += ' The street is forgetting you — work it at dawn.';
+  // Only claim the batch earned its money when it actually served the wave.
+  if (prebatchHelped && waveBalked < 80 && waveBatchServed > 0)
+    verdict += ` The batch carried the rush — ${waveBatchServed} cups off the bar before they walked.`;
+  // the street talks back: coasting shows up as a sentence, not just a number.
+  // A day that lost two cups doesn't get told the street has forgotten it —
+  // stacked moods used to contradict each other inside one paragraph.
+  if (mood !== 'triumph' && dtrace.after < 0.35) verdict += ' The street is forgetting you — work it at dawn.';
   else if (dtrace.gain > 0) verdict += ' Yesterday’s street work brings them in tomorrow.';
   // Day-1 receipt gets the Day-2 forecast stripe — the preview that makes you replay.
   let forecast = null;
@@ -4057,7 +4080,7 @@ function clampBriefSections() {
     for (const c of sec.children || []) if (c.classList && c.classList.contains('brief-more')) toggle = c;
     const rect = sec.getBoundingClientRect();
     const visible = !!(rect && rect.height > 0 && rect.width > 0);
-    const skip = sec.id === 'brief-prep' || sec.id === 'brief-tools' || sec.tagName === 'DETAILS';
+    const skip = sec.id === 'brief-prep' || sec.id === 'brief-tools' || sec.id === 'brief-new' || sec.tagName === 'DETAILS';
     const hasCtl = !!(sec.querySelectorAll && [...sec.querySelectorAll('button,input,select,a')]
       .filter(e => e !== toggle)
       .find(e => { const r = e.getBoundingClientRect && e.getBoundingClientRect(); return r && r.height > 0 && r.width > 0; }));
@@ -4857,6 +4880,7 @@ function capturePreDawn(enteringDay) {
 function applySavedWeek(save) {
   if (save.playerName) playerName = save.playerName;
   if (save.standName) standName = save.standName;
+  if (save.standName) applyStandLook();
   if (save.playerRole) playerRole = save.playerRole;
   if (save.perkBg) perkBg = save.perkBg;
   houseOrigin = validOrigin(save.houseOrigin); exchange.origin = originKey(houseOrigin);
@@ -5735,6 +5759,7 @@ function updateHUD() {
   }
   const h = String(Math.floor(dayMin / 60)).padStart(2, '0'), m = String(dayMin % 60).padStart(2, '0');
   $('clock').textContent = (paused ? '❚❚ ' : '') + `${h}:${m}`;
+  { const holdEl = $('clockhold'); if (holdEl) holdEl.hidden = !_clockHeldShown; }
   world.setRivalHeat(patrons.rivalQ.length + Math.min(6, Math.round(patrons.ghostPace * 4)));   // their sign burns as their line grows (+ghost trade)
   if ($('daytag')) {
     const heldRep = VERDICT_GATES.held.repAtLeast;
@@ -7073,10 +7098,21 @@ function applyPerk() {
   perkCostMul = p.costMul;
   if (p.opWarm != null) for (const r of regulars.regulars) r.op = Math.max(r.op, p.opWarm);
 }
+// The sign over the door and the awning over the window answer to the player.
+// standSpec already decided what the described stand IS (archetype, cohort,
+// hours, pull) — this is the half the street can see.
+function applyStandLook() {
+  try {
+    const look = lookForArchetype(archetypeFor(autoPrompt || ''));
+    world.setStandLook?.({ name: standName, look });
+  } catch {}
+}
+
 function signLicence() {
   playerName = (($('lic-name').value || '').trim() || 'Sam').slice(0, 16);
   standName = ((($('lic-stand').value || '').trim() || 'the corner cup').slice(0, 22)).toUpperCase();
   playerRole = LIC_ROLES[licRole]; perkBg = LIC_BGS[licBg].id;
+  applyStandLook();
   try {
     localStorage.setItem('grunds.identity', JSON.stringify({ playerName, standName, playerRole, perkBg, houseOrigin }));
     localStorage.setItem('grunds.owner', standName);   // the district board lists the stand, not a hash
@@ -7547,6 +7583,40 @@ function momentBtn(label, fn) {
   bindPress(b, fn);
   return b;
 }
+// The cast answers out loud, in the card.
+//
+// "Say hello" used to greet and close in the same breath; the only reply was a
+// world-space bubble the camera was rarely pointed at, so a playtest could run
+// two days and never hear a patron speak. The line lands in the card instead,
+// and the card holds until the player acknowledges it.
+const CAST_HELLO = {
+  Mara:   ({ drink }) => `${drink ? `${drink[0].toUpperCase()}${drink.slice(1)}` : 'Filter'}. I've eight minutes till the 8:10.`,
+  Tomas:  () => `I'm drawing the awning today. If the light holds, it'll be the best thing on this street.`,
+  Pip:    () => `We're the loud table at two. Twenty-four of us. I'm apologising now so you can't be annoyed later.`,
+  Olu:    () => `Your grinder wants setting finer. I'm not saying it twice.`,
+  Gwen:   () => `I write up every café on this street. Give me one thing worth a paragraph.`,
+  Yuki:   () => `The cup matters as much as what's in it. Do you have a proper one?`,
+  Dev:    () => `Five in the queue. I counted. I'll be back when it's three.`,
+  Esther: ({ drink }) => `${drink ? `${drink[0].toUpperCase()}${drink.slice(1)}` : 'Tea'} and a friendly word — that's the whole of my morning list.`,
+};
+function castReplyLine(name, { returning = false } = {}) {
+  const say = CAST_HELLO[name];
+  if (!say) return null;
+  const r = regulars.regulars.find(x => x.name === name);
+  const line = say(r || {});
+  const cold = r && r.op != null && r.op < -0.2 ? ' Said to the till rather than to you.' : '';
+  return (returning ? `“${line}” — and then, because it's you: “Same again.”` : `“${line}”`) + cold;
+}
+function momentSaid(m, line) {
+  const body = $('moment-body'), row = $('moment-actions');
+  if (row) { clearEl(row); row.appendChild(momentBtn('Got it', () => momentAct(m))); }
+  if (body && line) {
+    const p = document.createElement('p');
+    p.className = 'moment-said';
+    p.textContent = line;
+    body.appendChild(p);
+  }
+}
 function momentAct(m) {
   try { analytics.track('moment_action', { type: m.type, day, dayMin }); } catch {}
   momentHide();
@@ -7564,13 +7634,13 @@ function momentShow(m) {
     b.textContent = `${castName(m.name)} is back.`;
     body.append(b, ` Giving you another chance after ${m.why}.`);
     if (!greetedToday.has(`cast:${m.name}`))
-      row.appendChild(momentBtn('Say hello', () => { greet({ name: m.name }, true, m.patron); momentAct(m); }));
+      row.appendChild(momentBtn('Say hello', () => { greet({ name: m.name }, true, m.patron); momentSaid(m, castReplyLine(m.name, { returning: true })); }));
     row.appendChild(momentBtn('Leave it', () => momentAct(m)));
   } else if (m.type === 'counter') {
     b.textContent = `${castName(m.name)} is at the counter.`;
     body.append(b, ` ${CAST_PROFILES[m.name] ? CAST_PROFILES[m.name].wants : ''}`);
     if (!greetedToday.has(`cast:${m.name}`))
-      row.appendChild(momentBtn('Say hello', () => { greet({ name: m.name }, true, m.patron); momentAct(m); }));
+      row.appendChild(momentBtn('Say hello', () => { greet({ name: m.name }, true, m.patron); momentSaid(m, castReplyLine(m.name)); }));
     row.appendChild(momentBtn(`Meet ${castName(m.name)}`, () => {
       const r = regulars.regulars[m.idx];
       if (r) openProfile({ name: r.name, stage: r.stage, visits: r.visits, drink: r.drink, events: r.events },
@@ -7732,6 +7802,7 @@ function applyRenderScale() {
 // near the budget line re-triggers the shadow pass; only flip on a real
 // crossing (off above 40, back on below 32).
 let _shadowOn = true;
+let _clockHeldShown = false;
 // Serves and balks squash the cup or torso only — they never hold the
 // clock or punch FOV. Chalkboard presses and the wave verdict opt in
 // with always: one beat, not every service minute.
@@ -7794,7 +7865,11 @@ function loop(now) {
     settled: day >= 2 || !coach || coach.skipped || coach.craftObserved || dayMin >= 540,
   });
   const effSpeed = quietNow ? Math.min(1200, speed * QUIET_MUL) : speed;
-  if (started && !closed && !paused && !tutorialActive && schedule && phase === 'trading') {
+  // A decision on screen stops the day. Without this the card's own TTL runs
+  // out while the player reads it — 45 sim minutes is nine real seconds at 5×.
+  const clockHeld = holdsClock({ phase, paused, closed, modalOpen: !headless && !!modals.top(), cardVisible: !!momentActive });
+  if (clockHeld) acc = 0;   // no banked debt of ticks to spend on resume
+  if (started && !clockHeld && !closed && !paused && !tutorialActive && schedule && phase === 'trading') {
     acc += dt * 1000 * impact.dtScale(nowSec);
     const msPerMin = 300 / (effSpeed / 60);
     while (acc > msPerMin && phase === 'trading' && !paused && !closed && impact.dtScale(nowSec) > 0) {
@@ -7812,6 +7887,10 @@ function loop(now) {
       while (burst-- && phase === 'trading' && !paused && !closed && dayMin < 840) tick();
       if (dayMin >= 840) rushFast = false;
     }
+  }
+  if (clockHeld !== _clockHeldShown) {
+    _clockHeldShown = clockHeld;
+    try { document.body.classList.toggle('clock-held', clockHeld); } catch {}
   }
   vitality.tick();
   try { world.setRivalHeat(patrons.rivalQ.length + Math.min(6, Math.round(patrons.ghostPace * 4))); } catch {}
