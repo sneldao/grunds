@@ -1685,6 +1685,8 @@ function showEveningCall(read) {
   if (body) {
     const chunks = [read.sub, ...read.lines];
     if (partyLine) chunks.push('', partyLine);
+    const face = tomorrowFace();
+    if (face) chunks.push(face);
     if (stand) chunks.push('', stand.chip, ...stand.warns);
     body.textContent = chunks.join('\n');
   }
@@ -2019,7 +2021,12 @@ function closeDay() {
       const h = lotState.entry(lotState.house);
       const nm = LOT_CATALOG[lotState.house]?.name || lotState.house;
       const stale = staleByLotToday[lotState.house] || 0;
-      lessons.push(`${nm}: ${pouredByLotToday[lotState.house] || 0} cups poured · ${h ? h.stock : 0} left${stale ? ` · ${stale} tasted stale` : ''}`);
+      // "6 cups poured" next to "2 served" read as a bug, because the two
+      // counters measure different things: batch prep, comps and the taster
+      // pull cups off the sack that never ring. Label both, once.
+      const pouredN = pouredByLotToday[lotState.house] || 0;
+      const tillBit = served > 0 && pouredN > served ? ` · ${served} through the till` : '';
+      lessons.push(`${nm}: ${pouredN} cups pulled from the sack · ${h ? h.stock : 0} left${stale ? ` · ${stale} tasted stale` : ''}${tillBit}`);
       const cup = houseCupLine();
       if (cup) { lessons.push(cup); houseCupSpoken = true; }
     } else if (t === 'menu') lessons.push(menuServedLine());
@@ -2033,6 +2040,8 @@ function closeDay() {
     const cup = houseCupLine();
     if (cup) lessons.push(cup);
   }
+  { const cv = cupVoiceLine(); if (cv) lessons.push(cv); }
+  { const rl = ruthCloseLine(); if (rl) lessons.push(rl); }
   if (menuNeedsLine && !toolsIntroducedToday.includes('menu')) lessons.push(menuServedLine());
   // Board cause-and-effect: name the turnaway drink so gutting the menu reads
   // as a decision with a consequence, not a silent slowdown.
@@ -3729,11 +3738,65 @@ function entryRoastQuality(id) {
   return lotRoastQuality(id, e ? e.roast : null);
 }
 
+// ---- the cupping counter ---------------------------------------------------
+// Coffee obsession is remembering flavour, not sliding a price. Before the
+// door opens you cup the house lot and say what it is; the bar then pours what
+// you named. Read the roast right and the day is cleaner. Call it wrong and the
+// room drinks your flattery.
+const CUP_VOICE_GOOD = 0.05;
+const CUP_VOICE_BAD = -0.025;
+const CUP_SIPS = [
+  { key: 'flat', label: 'flat and woody' },
+  { key: 'soft', label: 'soft and sweet' },
+  { key: 'bright', label: 'bright — the apple comes through' },
+];
+let cupVoice = null;
+let cupVoiceBonus = 0;
+function cupBand() {
+  const rq = entryRoastQuality(lotState.house);
+  return rq >= 0.68 ? 'bright' : rq >= 0.42 ? 'soft' : 'flat';
+}
+function cupVoiceLine() {
+  if (!cupVoice) return null;
+  const nm = LOT_CATALOG[lotState.house]?.name || lotState.house;
+  if (cupVoice.read === 'right') return `You called the ${nm} correctly — ${cupVoice.label}. The bar poured to it all day.`;
+  if (cupVoice.read === 'wrong') return `You called the ${nm} ${cupVoice.label}. It didn't taste like that, and the room could tell.`;
+  return null;
+}
+function chooseCupReading(m, key) {
+  const right = key === m.band;
+  const label = (CUP_SIPS.find(x => x.key === key) || {}).label || key;
+  cupVoice = { key, label, read: right ? 'right' : 'wrong' };
+  cupVoiceBonus = right ? CUP_VOICE_GOOD : CUP_VOICE_BAD;
+  try { analytics.track('cup_reading', { day, key, right, band: m.band }); } catch {}
+  momentSpeak(m, right
+    ? 'Ruth sets the grind to match. “Then we pour it like that,” she says, and doesn’t look up.'
+    : 'Ruth doesn’t argue. She pulls the shot long, and the day tastes like your description rather than the bean.');
+}
+
+// Ruth's own account of the day. She is the cosiest thing in the build and she
+// used to get one line of state text.
+function ruthCloseLine() {
+  if (baristaHomeToday) return null;
+  if (baristaCrisis) return 'Ruth worked a shift she shouldn’t have. Give her a morning.';
+  if (patrons.ruthStance === 'craft') return 'Ruth — “I kept the pour steady all afternoon.” She says it like a warning.';
+  return 'Ruth cleared every table before the rush and still made the last drink by hand.';
+}
+
+// The reason to come back tomorrow that isn't a number: a face and a streak.
+function tomorrowFace() {
+  if (day >= CAMPAIGN.days) return null;
+  const regs = (regulars.regulars || []).filter(r => r && (r.visits || 0) > 0 && r.absence !== 'lost');
+  if (!regs.length) return null;
+  const top = regs.slice().sort((a, b) => (b.visits || 0) - (a.visits || 0))[0];
+  return `tomorrow — ${castName(top.name)} is on ${(top.visits || 0) + 1} days straight. You’re the reason it’s a streak`;
+}
+
 function currentCupQuality() {
   const id = lotState.house;
   const e = lotState.entry(id);
   if (!e) return 1;
-  return cupQuality(lotState.age(id, day), entryRoastQuality(id), !!e.scorched);
+  return cupQuality(lotState.age(id, day), entryRoastQuality(id), !!e.scorched) * (1 + cupVoiceBonus);
 }
 
 // One counter merges with the day's baseline before anyone reads the milk.
@@ -5296,6 +5359,15 @@ function startTradingDay(d) {
   } else if (baristaHomeToday) patrons.staffMul = 0.7;
   else if (apprenticeHiredToday) patrons.staffMul = (CAMPAIGN.staff?.apprenticeStaffMul || 1.05) * perkStaffMul;
   syncBarStaff();
+  // The cupping: from day 2, before the door opens. Reset first so a bad read
+  // never carries into the next morning.
+  cupVoice = null; cupVoiceBonus = 0;
+  if (d >= 2 && !softDay && !momentsTest)
+    momentEnqueue('cup', `cup:${d}`, {
+      lot: LOT_CATALOG[lotState.house]?.name || lotState.house,
+      band: cupBand(),
+    });
+  try { world.setRegularMugs?.((regulars.regulars || []).filter(r => r && (r.visits || 0) > 0).length); } catch {}
   const ev = exchange.openDay(intelBias);    // drift first, then roll the market + the event
   // Phase 2 — wire → shelf: schedule this event's lot moves, land what's due.
   // The Brief (pre-roll) stages from yesterday's cellar; landed moves toast
@@ -7570,7 +7642,7 @@ bindPress($('resume'), () => resumeWeek());
 }
 
 const MOMENT_TTL = 45;
-const MOMENT_PRIO = { ask: -2, plan: -1, returning: 0, ruth: 1, sam: 2, line: 3, counter: 4 };
+const MOMENT_PRIO = { ask: -2, cup: -1.5, plan: -1, returning: 0, ruth: 1, sam: 2, line: 3, counter: 4 };
 const momentsOn = () => !headless || momentsTest;
 function momentEnqueue(type, key, data = {}) {
   if (!momentsOn() || momentDone.has(key)) return;
@@ -7645,6 +7717,12 @@ function momentShow(m) {
       momentAct(m);
     }));
     row.appendChild(momentBtn('Leave it', () => momentAct(m)));
+  } else if (m.type === 'cup') {
+    b.textContent = `You cup the ${m.lot} before the door opens.`;
+    body.append(b, ' Three sips. Say what it is, not what you want it to be.');
+    for (const sip of CUP_SIPS)
+      row.appendChild(momentBtn(`“${sip.label}”`, () => chooseCupReading(m, sip.key)));
+    row.appendChild(momentBtn('Skip the cupping', () => momentAct(m)));
   } else if (m.type === 'line') {
     b.textContent = 'The line is getting long.';
     body.append(b, ` ${m.queue} people waiting. Past five, some of them start to drift off.`);
@@ -7887,6 +7965,9 @@ function loop(now) {
       if (dayMin >= 840) rushFast = false;
     }
   }
+  // A card the player is reading should not be spoiled by the camera flying
+  // off to another beat mid-sentence.
+  if (clockHeld) { try { rig.holdStill?.(); } catch {} }
   if (clockHeld !== _clockHeldShown) {
     _clockHeldShown = clockHeld;
     try { document.body.classList.toggle('clock-held', clockHeld); } catch {}

@@ -198,6 +198,15 @@ export class CameraRig {
     this.cam.fov = this._baseFov + d;
     if (this.cam.updateProjectionMatrix) this.cam.updateProjectionMatrix();
   }
+  // Hold the frame the player is looking at. While a decision card is up the
+  // director stops cutting: reading a trade-off used to happen while the
+  // camera was already flying somewhere else.
+  holdStill() {
+    this.beat = null;
+    this.queued = null;
+    this.lastUser = (typeof performance !== 'undefined' ? performance.now() : 0);
+  }
+
   resetView() {
     this.beat = null;
     this.queued = null;
