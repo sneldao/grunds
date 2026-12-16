@@ -832,6 +832,26 @@ export function buildWorld(scene, renderer, lite, opts = {}) {
   }
 
 
+  // ---- the mug shelf --------------------------------------------------------
+  // A mug for every regular who came back. It's the warmth score made of
+  // objects: the shelf fills without a single new number on the HUD.
+  const mugRow = new THREE.Group(); scene.add(mugRow);
+  const MUG_INKS = [0xe8dfc9, 0xc07a5a, 0x86a860, 0x2f4f43, 0xc9a227];
+  W.setRegularMugs = (n) => {
+    const want = Math.max(0, Math.min(14, Math.round(n) || 0));
+    mugRow.clear();
+    if (!want) return;
+    const x0 = LAYOUT.floor.x - 2.5;
+    for (let i = 0; i < want; i++) {
+      const x = x0 + i * 0.42, ink = MUG_INKS[i % MUG_INKS.length];
+      cyl(mugRow, 0.075, 0.062, 0.115, ink, x, 3.0, roomZ0 + 0.14, { cast: false, seg: 10 });
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.013, 5, 8), mat(ink, { rough: 0.7 }));
+      handle.position.set(x + 0.088, 3.0, roomZ0 + 0.14);
+      handle.rotation.y = Math.PI / 2;
+      mugRow.add(handle);
+    }
+  };
+
   // ---- street furniture -----------------------------------------------------
   W.lampMats = []; W.lampGlows = []; W.lampLights = []; W.lampPoolMats = [];
   const glowTex = softSprite();

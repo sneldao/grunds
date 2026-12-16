@@ -533,7 +533,7 @@ check('day 1 closes into review', G.phase === 'review', 'phase=' + G.phase);
     lessons.some(l => /Running the café today cost £[\d.,]+/.test(l) && receipt.ops && l.includes(`£${receipt.ops.total.toFixed(2)}`)),
     JSON.stringify(lessons));
   check('day-1 receipt lesson quotes the real house pour (coffee is the day-1 card)',
-    lessons.some(l => / cups poured · \d+ left/.test(l)), JSON.stringify(lessons));
+    lessons.some(l => / cups pulled from the sack · \d+ left/.test(l)), JSON.stringify(lessons));
   writeFileSync(join(LOGS, 'day1-receipt-lessons.txt'), lessons.join('\n'));
 }
 {

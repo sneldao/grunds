@@ -13,7 +13,7 @@
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --modal-pad: 24px; --modal-gap: 12px; --modal-body-size: var(--fs-2); --modal-leading: 1.5;
-    --fs-1: 11px; --fs-2: 12.5px; --fs-3: 14px; --fs-4: 16px;
+    --fs-1: 12px; --fs-2: 13.5px; --fs-3: 15px; --fs-4: 17px;
   }
   * { box-sizing: border-box; }
   body { margin: 0; overflow: hidden; background: #0b0e14; font-family: var(--mono); color: var(--paper); }
@@ -211,7 +211,7 @@
   #moment[hidden] { display: none; }
   #moment b { color: #2a241c; }
   #moment-actions { margin-top: 9px; display: flex; flex-direction: column; gap: 5px; }
-  #moment-actions button { text-align: left; font-size: var(--fs-1); padding: 6px 9px; }
+  #moment-actions button { text-align: left; font-size: var(--fs-2); padding: 8px 10px; min-height: 34px; }
   #moment-actions button.dim { opacity: .6; }
   #moment .ask-kicker { font-size: var(--fs-1); letter-spacing: .18em; text-transform: uppercase; opacity: .7; margin-bottom: 4px; }
   #moment .moment-said { margin: 8px 0 0; padding-left: 9px; border-left: 2px solid var(--brass);
@@ -325,8 +325,8 @@
     mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
     -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); }
   .brief-clamp.brief-clamp-open { max-height: none; mask-image: none; -webkit-mask-image: none; padding-bottom: 0; }
-  .brief-more { position: absolute; bottom: 2px; right: 2px; padding: 0 2px; font-size: var(--fs-1); letter-spacing: .06em;
-    background: none; border: none; color: #7a5a2a; text-decoration: underline; opacity: .75; min-height: 0; }
+  .brief-more { position: absolute; bottom: 2px; right: 2px; padding: 4px 8px; font-size: var(--fs-1); letter-spacing: .06em;
+    background: none; border: none; color: #7a5a2a; text-decoration: underline; opacity: .75; min-height: 26px; }
   .brief-more:hover:enabled { background: none; transform: none; opacity: 1; }
 
   #brief-canvas { width: 100%; height: 72px; display: block; margin: 6px 0 6px; border: 1px solid rgba(201,162,39,.22); border-radius: 3px; background: #0c0f14; flex-shrink: 0; }

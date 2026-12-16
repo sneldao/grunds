@@ -16,7 +16,8 @@
     "test:browser": "node tools/test-browser.mjs",
     "stage:site": "node tools/stage-site.mjs",
     "upload:site": "npx @convex-dev/static-hosting upload -d deploy/redirect",
-    "deploy:site": "npm run build:dist && npx convex dev --once && sh tools/deploy-vercel.sh"
+    "deploy:site": "npm run build:dist && npx convex dev --once && sh tools/deploy-vercel.sh",
+    "smoke:site": "sh tools/smoke-site.sh"
   },
   "dependencies": {
     "@convex-dev/static-hosting": "^0.2.1",
