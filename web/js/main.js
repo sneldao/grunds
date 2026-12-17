@@ -7857,8 +7857,8 @@ function momentScan() {
       const why = last && last.outcome === 'balked' ? (last.day === day - 1 ? 'walking out yesterday' : 'walking out last time')
         : last && last.outcome === 'defected' ? 'trying Glasshouse' : 'a rough patch';
       momentEnqueue('returning', `ret:${r.name}`, { name: r.name, why, patron: p, idx: p.regularIdx });
-    } else if (r.absence !== 'away' && r.absence !== 'lost' && dayMin < 630 && !greetedToday.has(`cast:${r.name}`)) {
-      momentEnqueue(softDay ? 'counter:' + r.name : 'counter', 'counter', { name: r.name, idx: p.regularIdx, patron: p });
+    } else if (r.absence !== 'away' && r.absence !== 'lost' && (softDay || dayMin < 630) && !greetedToday.has(`cast:${r.name}`)) {
+      momentEnqueue('counter', softDay ? `counter:${r.name}` : 'counter', { name: r.name, idx: p.regularIdx, patron: p });
     }
   }
   if (dayMin < 840 && patrons.queueLength >= 6) momentEnqueue('line', 'line', { queue: patrons.queueLength });

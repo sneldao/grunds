@@ -263,11 +263,19 @@ let _rs = 77; Math.random = () => { _rs = (_rs * 1664525 + 1013904223) >>> 0; re
 const _w = console.warn; console.warn = (...a) => { if (!String(a[0]).startsWith('THREE.')) _w(...a); };
 
 let now = 1000;
+const softCounterNames = [];
 function runFrames(n, { acceptOffer = false } = {}) {
   for (let f = 0; f < n; f++) {
     now += 100; const cb = rafCb; rafCb = null; if (!cb) return;
     cb(now);
     if (G.moment && G.moment.active() === 'ask') G.resolveOffer(acceptOffer);
+    if (G.softDay && G.moment.active() === 'counter') {
+      const txt = visibleText(byId('moment'));
+      const m = txt.match(/(\w+) is at the counter/);
+      softCounterNames.push(m ? m[1] : txt);
+      const leave = collect(byId('moment-actions'), c => c.tagName === 'BUTTON').find(b => b.textContent === 'Leave it');
+      if (leave) leave.click();
+    }
     const ev = byId('evening');
     if (ev && ev.classList.contains('show')) byId('evening-close')?.click();
     if (G && G.paused && G.phase === 'trading' && !modalsTop()) G.togglePause();
@@ -353,6 +361,11 @@ check('Mara arrives by 08:30', spies.maraAt !== null && spies.maraAt <= 510, `ma
 check('Olu arrives by 13:00', spies.oluAt !== null && spies.oluAt <= 780, `oluAt=${spies.oluAt}`);
 check('declining the soft offer lands no party students', spies.partyCount === 0, `party=${spies.partyCount}`);
 check('declined offer never queues the plan card', !G.moment.done().includes('plan'), G.moment.done().join(','));
+{
+  const met = new Set(softCounterNames);
+  check('soft counter moments surface Mara, Olu and Pip', ['Mara', 'Olu', 'Pip'].every(n => met.has(n)), softCounterNames.join(','));
+  check('soft counter moments are once per cast regular', softCounterNames.length === met.size, softCounterNames.join(','));
+}
 
 // ---- soft receipt -----------------------------------------------------------
 {
