@@ -1265,6 +1265,9 @@ export class PatronSystem {
 
   reset() {
     for (let i = this.patrons.length - 1; i >= 0; i--) this._despawn(this.patrons[i]);
+    // Departing sitters dirty tables, so clean after the last despawn. A
+    // fresh dawn must have the same room pressure as a reloaded one.
+    this.world?.busTables?.();
     // idx allocation order is sim-visible (the seat-plan tiebreak reads p.idx),
     // so the free list rewinds to its constructor order — a replayed day must
     // re-meet the same room, not the residue of the last despawn sweep.
