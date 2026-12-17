@@ -30,7 +30,7 @@ import { AudioEngine } from './audio.js';
 import { Exchange, seeded } from './exchange.js';
 import { salePrice, operatingCosts, hedgeTerms, quoteDayPlan, campaignVerdict, weekStanding, standingNudge, VERDICT_GATES } from './economy.js';
 import { Regulars, regularReturns } from './regulars.js';
-import { ruthCloseLine, waveCall } from './dayStories.js';
+import { ruthCloseLine, waveCall, batchAdvice } from './dayStories.js';
 import { WalkinPool, womReturnees, dossierLines, stageFor, stageLabel, feeling, CANON_DRINKS, seedCityNames, seedCastNames, castName } from './identity.js';
 import { profileView, CAST_PROFILES } from './cast.js';
 import { planAttendance, incidentCost, ABSENCE_WORD, rivalCrossNotice } from './consequences.js';
@@ -1165,6 +1165,14 @@ function tick() {
         // a live beat; at high speed it's likely already gone).
         if (speed <= 300) { try { rig.queueShot?.('caseIns', world, 10); } catch {} }
       }
+      // Emergency beans are paid for at pour time, even if the card fails.
+      if (e.emergency) {
+        till -= e.spotCost; beanSpend += e.spotCost; emergencySpend += e.spotCost; emergencyCups++;
+        if (!emergencyToast) {
+          emergencyToast = true;
+          fx.toast('cellar’s dry — called Idris for an emergency sack (1.5× spot)', 'warn');
+        }
+      }
       // cash-only day: a share of sales die at the till — no card, no sale
       // the dead-reader incident and a wifi drop share one cash-only path
       const cardLoss = Math.max(cashOnly, wifiCardLoss(wifiOutage, dayMin));
@@ -1184,20 +1192,9 @@ function tick() {
       if (forgone) { till -= forgone; tipsForgoneToday += forgone; }
       if (e.hedged) { hedgedCups++; realizedHedgeSavings += e.spotCost - e.beanCost; }
       if (e.viaRegister) servedRetail++; else served++;
-      // Phase 2 — the cup tells its story: emergency sacks bill the till at
-      // pour time, silent stock switches get one honest toast, and stale or
-      // loved lots move roster opinions with a reason the room can taste.
-      // Emergency bills EVERY cup from the till (not just the first): the
-      // bone-dry cellar pours at 1.5× spot, so a dry week hurts per cup or
-      // the same-cheap-lot-all-week line never breaks. Receipt-only
-      // beanSpend here — the till hit already lands in the ledger via cRev.
-      if (e.emergency) {
-        till -= e.spotCost; beanSpend += e.spotCost; emergencySpend += e.spotCost; emergencyCups++;
-        if (!emergencyToast) {
-          emergencyToast = true;
-          fx.toast('cellar’s dry — called Idris for an emergency sack (1.5× spot)', 'warn');
-        }
-      }
+      // Phase 2 — the cup tells its story: silent stock switches get one
+      // honest toast, and stale or loved lots move roster opinions with a
+      // reason the room can taste.
       if (e.switched && e.lotId) {
         const entry = LOT_CATALOG[e.lotId];
         fx.toast(`${lotState.house === e.lotId ? 'pouring' : 'onto'} ${entry ? entry.name : e.lotId} — the house sack ran dry`, 'warn');
@@ -1636,8 +1633,8 @@ function waveRead() {
       : ratio <= 0.06
         ? 'The raw bar held most of the queue.'
         : ratio <= 0.15
-          ? 'The wave cost a few — a batch would have kept them.'
-          : 'No pre-batch — the wave ate you.')
+          ? 'A few walked during the wave.'
+          : 'It was a tough wave for the bar.')
     : waveCall({ day, lever, ratio, waveBalked, waveStockoutAt });
   const why = lever === 'prep'
     ? `${waveBatchServed} batch cups poured${waveStockoutAt ? ` · the batch ran dry around ${dryAt}` : ` · ${left} left on the bar`}`
@@ -1645,11 +1642,7 @@ function waveRead() {
       ? `the ${fmt(ECON.matchaDeal)} deal cut queue-abandonment odds to a quarter — milk or card incidents can still lose orders`
       : 'every matcha poured made-to-order — four minutes a cup';
   const tomorrow = lever === 'prep'
-    ? (waveStockoutAt
-      ? `tomorrow — the batch ran dry at ${dryAt}; buy it bigger, or top up in the wave once cups hit 8`
-      : (left > 20
-        ? `tomorrow — ${left} cups went unsold; buy a smaller batch and put the difference into the case`
-        : 'tomorrow — prep again; top up in the wave once cups hit 8'))
+    ? 'tomorrow — ' + batchAdvice(left, dryAt)
     : lever === 'deal'
       ? 'tomorrow — the deal trades speed for patience; pre-batch is the faster route'
       : 'tomorrow — prep before 14:00 buys speed · a price cut buys patience';
@@ -2141,7 +2134,7 @@ function closeDay() {
     forecast,
     summary: `net today ${fmt(netToday)} · ${served + servedRetail} served · ${balked} walked · ${
       (() => { const h = lotState.entry(selectedLot); return h && h.stock <= 0 ? 'Tomorrow: choose/restock house coffee; supplier tab funds supplies · ' : ''; })()}${
-      prebatched ? 'tomorrow: prep again — top up when cups hit 8'
+      prebatched ? 'tomorrow: ' + batchAdvice(batchWaste, null)
       : repriced ? 'tomorrow: a pre-batch serves faster than the deal'
       : 'tomorrow: prep before 14:00 — or cut the price for patience'}`,
     netToday, operatingNet, ops, hedgeSavings: realizedHedgeSavings, fees: ops.fees,
@@ -2694,7 +2687,7 @@ function renderPrepSection() {
 
   const hint = document.createElement('div');
   hint.style.cssText = 'font-size:var(--fs-1);opacity:.6;margin-bottom:6px;font-style:italic';
-  hint.textContent = `change your plan freely before opening · after noon the first switch costs ${fmt(4.2)} (a late batch adds ${fmt(40, 0)} stock); a routine batch top-up is ${fmt(40, 0)} with no opinion hit`;
+  hint.textContent = firstMorningCopy().lateNote;
   hint.style.display = prepHintOpen ? '' : 'none';
   qbtn.onclick = () => { prepHintOpen = !prepHintOpen; hint.style.display = prepHintOpen ? '' : 'none'; };
   wrap.appendChild(hint);
@@ -2720,7 +2713,7 @@ function renderPrepSection() {
     b.style.cssText = 'font-size:var(--fs-1);padding:7px 11px;flex:1;min-width:0;text-align:left;line-height:1.35';
     if (sel) { b.style.borderColor = 'var(--matcha)'; b.style.background = 'rgba(134,168,96,.16)'; b.style.color = '#2a241c'; }
     else if (def.key === 'hold') { b.style.opacity = '0.7'; }
-    b.title = `change your plan freely before opening · after noon the first switch costs ${fmt(4.2)} (a late batch adds ${fmt(40, 0)} stock)`;
+    b.title = firstMorningCopy().lateNote;
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     b.onclick = () => {
       // Radio behaviour — clicking sets stagedPrep atomically.
@@ -2739,7 +2732,7 @@ function renderPrepSection() {
     key: 'hold',
     label: 'hold steady',
     cost: null,
-    desc: `no upfront spend · made-to-order all day · you can still buy in later — ${fmt(40, 0)} + ${fmt(4.2)} late switch`,
+    desc: `No upfront spend · buy later if the line builds · ${fmt(ECON.batchCost)} per batch`,
   }));
   pillRow.appendChild(makePill('brief-prep-batch', {
     key: 'batch',
@@ -6168,7 +6161,7 @@ function showOffer() {
 // a real cost or a real trade, not flavor: slow bar, lost sales, rep hits,
 // deferred risk. The seed picks which days and which calls.
 const INCIDENTS = [
-  { who: 'the plumber', place: 'at the door', base: 45, share: 0.05,
+  { id: 'plumber', who: 'the plumber', place: 'at the door', base: 45, share: 0.05,
     line: c => `“Toilet’s backed up. I can do it now — ${fmt(c, Number.isInteger(c) ? 0 : undefined)}, cash.”`,
     effect: c => `Pay ${fmt(c, Number.isInteger(c) ? 0 : undefined)} now, or the toilet stays shut and people in the line lose patience faster today.`,
     yes: 'Pay him', no: 'It can wait',
@@ -6177,7 +6170,7 @@ const INCIDENTS = [
     walkLine: 'The plumber gives up waiting and drives off.',
     accept() { till -= this._cost * perkCostMul; },
     decline() { patrons.balkMul = 1.6; } },
-  { who: 'Ruth, your barista', kicker: 'RUTH', place: 'on the phone', base: 55, share: 0.06,
+  { id: 'sick', who: 'Ruth, your barista', kicker: 'RUTH', place: 'on the phone', base: 55, share: 0.06,
     line: '“So sorry — I’ve woken up with no voice. I can’t make it in.”',
     effect: c => `Agency cover costs ${fmt(c, Number.isInteger(c) ? 0 : undefined)}. Or she stays home and the bar runs at about half speed, alone.`,
     yes: 'Book the cover', no: 'Work it solo',
@@ -6195,7 +6188,7 @@ const INCIDENTS = [
       }
     },
     decline() { patrons.staffMul = 0.6; } },
-  { who: 'the card machine', place: 'at the till', base: 25, share: 0.03,
+  { id: 'reader', who: 'the card machine', place: 'at the till', base: 25, share: 0.03,
     line: 'The reader’s dead. Cash only until a 4G dongle lands.',
     effect: c => `The dongle costs ${fmt(c, Number.isInteger(c) ? 0 : undefined)}. Or a fifth of today’s sales die at the till.`,
     yes: 'Order the dongle', no: 'Cash only',
@@ -6204,7 +6197,7 @@ const INCIDENTS = [
     walkLine: 'The reader stays dark. Nobody fixes it.',
     accept() { till -= this._cost * perkCostMul; },
     decline() { cashOnly = 0.2; } },
-  { who: 'the inspector', place: 'at the door', base: 30, share: 0.04,
+  { id: 'inspection', who: 'the inspector', place: 'at the door', base: 30, share: 0.04,
     line: '“Council. Routine check — that milk needs a dated fridge log.”',
     effect: c => `Pay the ${fmt(c, Number.isInteger(c) ? 0 : undefined)} fix now, or the report knocks the café’s good name when it lands.`,
     yes: 'Pay the fix', no: 'Take the report',
@@ -6213,7 +6206,7 @@ const INCIDENTS = [
     walkLine: 'The inspector ticks a box and leaves.',
     accept() { till -= this._cost * perkCostMul; },
     decline() { regulars.adjustOpinions(-0.16); } },
-  { who: 'a solicitor’s letter', kicker: 'A LETTER', place: 'in the post', base: 60, share: 0.06, contestShare: 0.14, contestBase: 140,
+  { id: 'claim', who: 'a solicitor’s letter', kicker: 'A LETTER', place: 'in the post', base: 60, share: 0.06, contestShare: 0.14, contestBase: 140,
     line: 'Someone claims a scalded wrist. “Settle and it goes away.”',
     effect: (c, c2) => `Settle now for ${fmt(c, Number.isInteger(c) ? 0 : undefined)}. Or contest it — at 16:30 a coin toss decides whether it sticks for ${fmt(c2, Number.isInteger(c2) ? 0 : undefined)}.`,
     yes: 'Settle it', no: 'Contest it',
@@ -6222,7 +6215,7 @@ const INCIDENTS = [
     walkLine: 'The letter sits unanswered. Their solicitor will call again.',
     accept() { till -= this._cost * perkCostMul; },
     decline() { solicitorAt = 990; solicitorCharge = this._contest; } },
-  { who: 'the supplier', kicker: 'THE DRIVER', place: 'at the door', base: 40, share: 0.04,
+  { id: 'supplier', who: 'the supplier', kicker: 'THE DRIVER', place: 'at the door', base: 40, share: 0.04,
     line: '“Milk van’s here — account’s overdue, it’s cash on delivery today.”',
     effect: c => `Pay ${fmt(c, Number.isInteger(c) ? 0 : undefined)} cash now, or the next supply contract carries an ${fmt(18, 0)} fee.`,
     yes: 'Pay the driver', no: 'On the account',
@@ -6233,7 +6226,7 @@ const INCIDENTS = [
     decline() { contractFeeExtra += 18; } },
   // Phase 3 — the roast can scorch: re-roast fresh for £18 (roast clock
   // resets) or serve it dark and let the room taste it all day.
-  { who: 'the roast', kicker: 'RUTH', place: 'at the roaster', base: 18, share: 0.02,
+  { id: 'roast', who: 'the roast', kicker: 'RUTH', place: 'at the roaster', base: 18, share: 0.02,
     line: '“Left the house lot on too long — it’s scorched.” Ruth won’t serve it proud.',
     effect: c => `Re-roast fresh for ${fmt(c, Number.isInteger(c) ? 0 : undefined)} and the roast clock resets. Or serve it dark and every roast-sensitive cup sours today.`,
     yes: 'Re-roast it', no: 'Serve it dark',
@@ -6251,7 +6244,7 @@ function showIncident(idx) {
   let o = INCIDENTS[idx ?? 0];
   // Ruth can't call in sick on a day you already sent her home — and when
   // she's on fumes the call isn't a sick day, it's a warning shot.
-  if (o.who === 'Ruth, your barista') {
+  if (o.id === 'sick') {
     if (baristaHomeToday || apprenticeHiredToday || weekHire === HIRE_ROBOT) o = INCIDENTS[(idx + 1) % INCIDENTS.length];
     else if (baristaCondition < 0.4) o = { ...o,
       line: '“I can’t do another one like yesterday.” Ruth’s voice is flat — she’s on fumes.',
@@ -7493,9 +7486,10 @@ function showCoachWave() {
   } else if (repriced) {
     coachShow(`<b>14:00 — they’re here.</b> The ${fmt(ECON.matchaDeal)} deal lowers queue-abandonment odds — it doesn’t speed the bar, and it can’t stop every walk.`, [['watch my plan', coachResume]]);
   } else {
-    coachShow(`<b>14:00 — they’re here.</b> Made-to-order is four minutes a cup — you can still buy in at the late-switch price.`, [
-      [`buy ${ECON.batchUnits} cups · ${fmt(ECON.batchCost + LEVER_OVERRIDE_PRICE)}`, () => { const u = ctx.batchUnits; doPrebatch(); if (ctx.batchUnits > u) coachResume(); }],
-      [`cut to ${fmt(ECON.matchaDeal)} · ${fmt(LEVER_OVERRIDE_PRICE)} + the room hears it`, () => { doReprice(); if (repriced) coachResume(); }],
+    const lv = leverState(leverSnapshot());
+    coachShow(`<b>14:00 — they’re here.</b> Keep making cups to order, or switch now without a late fee. Unsold batch cups spoil.`, [
+      [`buy ${ECON.batchUnits} cups · ${fmt(lv.batch.cost)}`, () => { const u = ctx.batchUnits; doPrebatch(); if (ctx.batchUnits > u) coachResume(); }],
+      [`cut to ${fmt(ECON.matchaDeal)} a cup`, () => { doReprice(); if (repriced) coachResume(); }],
       ['ride it out', coachResume],
     ]);
   }

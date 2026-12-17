@@ -131,8 +131,17 @@ check('dismissed card cannot release a user-owned pause', G.paused === true, 'ca
 G.togglePause();
 check('user resumes', G.paused === false, 'still paused');
 
+// the real day no longer sells 32 matchas by 16:00 on its own — make the
+// rush busy for real so the batch actually drains to the low mark
 let drained = false;
-for (let i = 0; i < 300 && !drained; i++) { runFrames(2); drained = G.stats().batchUnits <= 8 && G.stats().dayMin < 960; }
+for (let i = 0; i < 15 && !drained; i++) {
+  for (let k = 0; k < 4; k++) {
+    const p = G.patrons.spawn('students', 'counter', true);
+    if (p && G.patrons.counterQ.includes(p)) { p.drink = 'matcha'; p.wantsMatcha = true; p.state = 'inQueue'; }
+  }
+  runFrames(1);
+  drained = G.stats().batchUnits <= 8 && G.stats().dayMin < 960;
+}
 check('batch actually drained to the low mark mid-wave', drained, `units=${G.stats().batchUnits} dayMin=${G.stats().dayMin}`);
 if (drained) {
   runFrames(3);
@@ -209,6 +218,24 @@ check('discount wave card pauses and speaks honestly',
 check('discount card never offers a top-up', !coachButtons().some(b => /top up/i.test(b.textContent)), coachButtons().map(b => b.textContent).join('|'));
 coachButtons().find(b => /watch my plan/i.test(b.textContent))?.click();
 check('discount watch resumes', G.paused === false, 'still paused');
+
+// a wait run: the wave card offers the batch at the plain £40 — no late fee
+G.reset();
+G.stageDayPlan({ hedge: 'hold' });
+const committedW = G.commitDayPlan();
+check('wait-run commit accepted', committedW && committedW.ok === true, JSON.stringify(committedW));
+G.coach.begin(true);
+{ let w = 0; while (G.phase === 'trading' && G.stats().dayMin < 840 && w++ < 300) runFrames(1); }
+check('wait pause lands at the wave', G.paused === true && G.stats().dayMin === 840, `dayMin=${G.stats().dayMin} paused=${G.paused}`);
+const buyBtn = coachButtons().find(b => /^buy .* cups/i.test(b.textContent));
+check('wait wave offers the batch at £40, not £44.20',
+  !!buyBtn && /£40/.test(buyBtn.textContent) && !/44\.20|£44/.test(buyBtn.textContent),
+  coachButtons().map(b => b.textContent).join('|'));
+const spendBeforeW = G.stats().batchSpend;
+if (buyBtn) buyBtn.click();
+check('wait buy takes £40 for the full batch and resumes',
+  G.stats().batchUnits === ECON.batchUnits && Math.abs(G.stats().batchSpend - spendBeforeW - ECON.batchCost) < 1e-9 && G.paused === false,
+  `units=${G.stats().batchUnits} spend=${G.stats().batchSpend} paused=${G.paused}`);
 
 if (fails.length) { console.error('\nFAIL:\n - ' + fails.join('\n - ')); process.exit(1); }
 console.log('\nPASS — coach: honest copy, owned pauses, real levers, dies with the day');
