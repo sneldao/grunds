@@ -13,8 +13,9 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 SITE="$ROOT/deploy/vercel-proxy"
 [ -f "$ROOT/dist/index.html" ] || { echo "no dist/ — run npm run build:dist first" >&2; exit 1; }
-rsync -a --delete --exclude 'vercel.json' --exclude '.vercel' --exclude '.env*' "$ROOT/dist/" "$SITE/"
+rsync -a --delete --exclude 'vercel.json' --exclude 'verify-release.cjs' --exclude '.vercel' --exclude '.env*' "$ROOT/dist/" "$SITE/"
 cd "$SITE"
+node verify-release.cjs "$(git -C "$ROOT" rev-parse --short HEAD)"
 if [ ! -f .vercel/project.json ]; then
   if [ -n "${VERCEL_ORG_ID:-}" ] && [ -n "${VERCEL_PROJECT_ID:-}" ]; then
     mkdir -p .vercel

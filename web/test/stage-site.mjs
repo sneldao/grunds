@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +55,20 @@ let refused = false;
 try { execSync(`node tools/stage-site.mjs --out ${JSON.stringify(path.join(root, 'tmp-stage-out'))}`, { cwd: root, stdio: 'pipe' }); }
 catch { refused = true; }
 ok(refused, 'refuses out dir inside repo');
+
+{
+  const guard = path.join(out, 'verify-release.cjs');
+  fs.copyFileSync(path.join(root, 'deploy/vercel-proxy/verify-release.cjs'), guard);
+  const verify = expected => execFileSync(process.execPath, [guard, expected], { stdio: 'pipe' });
+  if (VERSION === manifest['source commit']) {
+    verify(VERSION);
+    assert.throws(() => verify('not-the-approved-commit'), /Unexpected or dirty release/);
+    fs.writeFileSync(path.join(out, 'js/main.js'), 'stale');
+    assert.throws(() => verify(VERSION), /checksum mismatch: js\/main\.js/);
+  } else {
+    assert.throws(() => verify(VERSION), /Unexpected or dirty release/);
+  }
+}
 
 console.log(`stage-site: ${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);
