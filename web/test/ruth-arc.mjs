@@ -114,3 +114,10 @@ test('weekMemory only mentions Ruth’s guest after an actual serve', () => {
   const summary = weekMemory({ standName: 'THE CORNER CUP', mugs: 0, top: null, restDay: 4, day: 5, robot: false, contracts: 0, ruthGuest: referredGuestMemory(heads) });
   assert.match(summary, /Ash came because Ruth sent them\./);
 });
+
+test('weekMemory makes the robot’s quieter room legible while it persists', () => {
+  const base = { standName: 'THE CORNER CUP', mugs: 0, top: null, restDay: 0, day: 5, contracts: 0 };
+  assert.doesNotMatch(weekMemory({ ...base, robot: false, quiet: 0 }), /quieter/);
+  assert.match(weekMemory({ ...base, robot: true, quiet: 0.8 }), /The room is quieter for it\./);
+  assert.match(weekMemory({ ...base, robot: false, quiet: 0.4 }), /The room is still quiet from the machine\./);
+});

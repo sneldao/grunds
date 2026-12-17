@@ -5631,7 +5631,7 @@ function campaignClose(insolvent = false) {
     fx.receipt({ lines, verdict: v,
       summary: weekMemory({ standName, ...returns,
         top: returns.top && { ...returns.top, name: castName(returns.top.name) },
-        restDay: ruthRestDay, day, robot: onRobotHire(), contracts: contractsTaken,
+        restDay: ruthRestDay, day, robot: onRobotHire(), contracts: contractsTaken, quiet: quietCarry,
         lost: crossings.lost.map(castName), returned: crossings.returned.map(castName), crossed: crossings.crossed.map(castName),
         ruthGuest: referredGuestMemory(walkins.heads) }) });
     refreshStands();

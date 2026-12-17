@@ -56,16 +56,17 @@ export function referredGuestMemory(heads) {
   return days.size ? { name: h.name, visits: days.size } : null;
 }
 
-export function weekMemory({ standName, mugs, top, restDay, day, robot, contracts, lost = [], returned = [], crossed = [], ruthGuest = null }) {
+export function weekMemory({ standName, mugs, top, restDay, day, robot, contracts, quiet = 0, lost = [], returned = [], crossed = [], ruthGuest = null }) {
   const faces = top ? `${top.name} came in ${top.streak} days running.` : '';
   const shelf = mugs ? `${mugs} ${mugs === 1 ? 'mug' : 'mugs'} on the shelf at ${standName}.` : '';
   const shift = robot ? 'The robot took the bar this week.' : restDay > 0 && restDay <= day ? `You kept your promise. Ruth took day ${restDay} off.` : '';
   const cover = contracts >= 2 ? `Idris wrote you ${contracts} contracts.` : '';
+  const hush = quiet > 0 ? (robot ? 'The room is quieter for it.' : 'The room is still quiet from the machine.') : '';
   const gone = lost.length ? `${nameList(lost)} ${lost.length === 1 ? 'goes' : 'go'} to Glasshouse now.` : '';
   const back = returned.length ? `${nameList(returned)} crossed to Glasshouse, then came back.` : '';
   const over = crossed.length ? `${nameList(crossed)} crossed to Glasshouse.` : '';
   const guest = ruthGuest ? `${ruthGuest.name} came because Ruth sent them.` : '';
-  return [shelf, faces, shift, cover, gone, back, over, guest].filter(Boolean).join(' ');
+  return [shelf, faces, shift, cover, hush, gone, back, over, guest].filter(Boolean).join(' ');
 }
 
 // The wave's forward line: what the leftovers and the dry spell actually
