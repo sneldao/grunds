@@ -37,10 +37,6 @@ function rumourLine(s) {
   // drought weight). Say it plainly the morning after — the signal is worth
   // acting on only if the player knows it exists.
   if ((s.mode || 'planning') !== 'planning' || s.event?.id !== 'rumour_frost') return '';
-  // If he already remembers you ignoring the last one, the frost isn't news —
-  // idrisAdviceLine carries it, and saying both put a forecast and a scolding
-  // about the same event in one letter.
-  if ((s.idris?.ignoredAdvice || 0) > 0) return '';
   return 'That rumour hasn’t gone away — today’s deck leans cold. A contract is cheap insurance while it’s still talk.';
 }
 function reputationLine(s) {
@@ -128,7 +124,10 @@ function idrisCoverLine(s) {
 function idrisAdviceLine(s) {
   const m = s.idris;
   if (!m || !(m.ignoredAdvice > 0)) return '';
-  return 'I told you about that frost and you rode naked. The board remembers what you didn’t do — next time I whisper, listen.';
+  // Today's rumour is still live — rumourLine owns it, no scolding yet. The
+  // memory only reads on other days, where it can't claim certainty either.
+  if (s.event?.id === 'rumour_frost') return '';
+  return 'I’ve whispered about weather before and you rode naked. The board remembers what you didn’t do — next time I whisper, listen.';
 }
 function idrisRoastLine(s) {
   const m = s.idris;
@@ -142,7 +141,7 @@ function idrisRoastLine(s) {
 function idrisRegularLine(s) {
   const m = s.idris;
   if (!m || !m.topRegular) return '';
-  return `${castName(m.topRegular.name)}’s been in ${m.topRegular.visits} days running. Look after them — regulars like that are the whole business.`;
+  return `${castName(m.topRegular.name)}’s been in ${m.topRegular.streak} days running. Look after them — regulars like that are the whole business.`;
 }
 function idrisLoyalLine(s) {
   const m = s.idris;
@@ -192,16 +191,7 @@ export function composeLetter(s) {
   const rose = (s.index - 1);
   const contract = s.contract;
   const mode = s.mode || 'planning';
-  // Once Idris is scolding you for ignoring a frost, the frost cannot still be
-  // "building" three lines later. Same event, past tense.
-  const frostPast = (s.idris?.ignoredAdvice || 0) > 0;
-  const marketLine = (() => {
-    if (mode === 'planning' && e.head) return `Previous close: ${e.head}`;
-    const line = e.line || '';
-    if (line && frostPast && /frost|cold front/i.test(line))
-      return 'That cold front I flagged did build — the board paid for it, and so did you.';
-    return line;
-  })();
+  const marketLine = mode === 'planning' && e.head ? `Previous close: ${e.head}` : (e.line || '');
   const extraFee = s.extraFee || 0;
   const cover = id => hedgeTerms(id, extraFee);
   const sizing = `A contract locks the board price for the cups it covers — no shortage, no waste; what it doesn’t cover you buy at the spot. Light ${cover('contract_light').units} cups, standard ${cover('contract').units}, heavy ${cover('contract_heavy').units}. Fees ride on your tab until you settle.`;

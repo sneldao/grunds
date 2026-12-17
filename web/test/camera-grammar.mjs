@@ -190,3 +190,14 @@ test('resetView clears a held beat, the queue and the exit blend', () => {
   assert.equal(rig._viewMix, 0);
   assert.equal(rig.r, rig.home.r);
 });
+
+test('a held card freezes the camera too', () => {
+  const rig = mkRig();
+  rig.lastUser = -1e9;
+  rig.shot('verdict', world);
+  rig.queueShot('matchcut', world, 60);
+  assert.ok(rig.beat && rig.queued, 'a live beat and a queued shot to hold');
+  rig.holdStill();
+  assert.equal(rig.queued, null);
+  assert.equal(rig.beat, null);
+});

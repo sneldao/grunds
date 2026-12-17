@@ -63,8 +63,8 @@ test('Phase 4 · roast and regular lines quote real state', () => {
   });
   assert.match(cupped.body, /I cupped that pour\. Colombia Huila\. Red apple and caramel/);
   assert.ok(!cupped.body.includes('keep it there'));
-  const reg = composeLetter({ ...base, idris: { ...idris, topRegular: { name: 'Mara', visits: 9 } } });
-  assert.match(reg.body, /Mara.*9 days running/);
+  const reg = composeLetter({ ...base, idris: { ...idris, topRegular: { name: 'Mara', streak: 3 } } });
+  assert.match(reg.body, /Mara.*3 days running/);
   const loyal = composeLetter({ ...base, idris: { ...idris, loyal: true, contractsTaken: 3 } });
   assert.match(loyal.body, /from me first/);
 });

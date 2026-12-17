@@ -359,7 +359,16 @@ check('day 1 markup carries the coffee-first order rule',
   check('#brief-tools exists in the real markup', !!tools);
   const order = (tools.children || []).filter(c => c.nodeType === 1).map(c => c.id);
   check('tool slots sit in curriculum order',
-    order.join(',') === 'brief-new,brief-lots,brief-menu,brief-demand,brief-actions,brief-context,brief-nut,brief-risk', order.join(','));
+    order.join(',') === 'brief-lots,brief-menu,brief-demand,brief-actions,brief-context,brief-nut,brief-risk', order.join(','));
+  // the New-today card is the brief's own tier, not a tool slot: a sibling of
+  // the prep call, outside the tools block and before it
+  const bn = byId('brief-new'), prep = byId('brief-prep');
+  const scroll = bn && bn.parentElement;
+  const sibs = scroll ? (scroll.children || []).filter(c => c.nodeType === 1 && c.id).map(c => c.id) : [];
+  check('brief-new is a sibling of prep, outside and before the tools block',
+    !!(bn && prep && bn.parentElement === prep.parentElement && bn.parentElement !== tools
+      && sibs.indexOf('brief-prep') < sibs.indexOf('brief-new') && sibs.indexOf('brief-new') < sibs.indexOf('brief-tools')),
+    sibs.join(','));
 }
 for (const id of ['brief-new', 'brief-lots', 'brief-menu', 'brief-demand', 'brief-actions', 'brief-context', 'brief-nut', 'brief-risk']) {
   const n = byId(id);
@@ -645,6 +654,9 @@ G.renderBrief();
   writeFileSync(join(LOGS, 'day3-brief-visible.txt'), visibleText(byId('brief')));
   const savedDebt = G.exc.debt;
   G.exc.debt = CAMPAIGN.creditLimit - 300;
+  // the stock is too full for a capped restock: force a deterministic
+  // shortage so the tab-funded label has something to disclose
+  G.testState({ priorPour: G.stats().houseStock + 2000 });
   G.stageCellar({ topup: 'restock', roast: 'auto' });
   G.renderBrief();
   const lbl = (byId('brief-top-rest') || {}).textContent || '';
