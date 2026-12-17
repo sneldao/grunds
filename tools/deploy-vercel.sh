@@ -25,4 +25,10 @@ if [ ! -f .vercel/project.json ]; then
     exit 1
   fi
 fi
+UPLOAD=$(mktemp -d "${TMPDIR:-/tmp}/grunds-vercel.XXXXXX")
+trap 'rm -rf "$UPLOAD"' EXIT HUP INT TERM
+rsync -a --exclude '.vercel' --exclude '.env*' "$SITE/" "$UPLOAD/"
+mkdir -p "$UPLOAD/.vercel"
+cp "$SITE/.vercel/project.json" "$UPLOAD/.vercel/project.json"
+cd "$UPLOAD"
 npx vercel deploy --prod --yes
