@@ -22,7 +22,7 @@ export const DRINKS = {
   espresso: { name: 'Espresso', base: 3.20, points: 1, milk: false, blurb: 'fast, cheap, gone in three sips' },
   flatwhite: { name: 'Flat white', base: 3.60, points: 2, milk: true, blurb: 'the everyday — milk, balance, margin' },
   filter: { name: 'Filter', base: 3.00, points: 3, milk: false, blurb: 'slow brew, slow bar, loyal drinkers' },
-  matcha: { name: 'Matcha', base: 4.80, points: 4, milk: true, blurb: 'stone-ground, four minutes, the 14:00 wave' },
+  matcha: { name: 'Matcha', base: 4.80, points: 4, milk: true, blurb: 'stone-ground, four prep points, the 14:00 wave' },
 };
 export const DRINK_IDS = Object.keys(DRINKS);
 

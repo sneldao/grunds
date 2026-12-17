@@ -971,6 +971,7 @@ export class PatronSystem {
     }
     if (p.pid && this.walkins) {
       const head = this.walkins.get(p.pid);
+      if (head?.referredByRuth && !head.visits) return `${head.name} — Ruth sent me over.`;
       if (head && head.visits > 0) {
         return memoryLine({
           name: head.name, stage: head.stage, visits: head.visits,

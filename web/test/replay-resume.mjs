@@ -210,6 +210,9 @@ if (process.argv[2] === '--donor') {
       assert.equal(JSON.parse(A.saves[d]).day, d);
       assert.ok(JSON.parse(A.saves[d]).streams, `day-${d} save is missing stream positions`);
     }
+    const d2 = JSON.parse(A.saves[2]);
+    assert.equal(d2.campaign.campaignDays[0].day, 1, 'day-2 save lost the day-1 cause record');
+    assert.equal(d2.campaign.lastHedge, 'contract_light', 'day-2 save lost yesterday’s hedge');
   });
 
   for (const resumeDay of [2, 3, 4, 5]) {
@@ -226,6 +229,12 @@ if (process.argv[2] === '--donor') {
       assert.deepEqual(R.days, expected,
         `day-${resumeDay} resume diverged from the uninterrupted campaign`);
       assert.deepEqual(R.end, A.end);
+      for (let d = resumeDay + 1; d <= 5; d++) {
+        const a = JSON.parse(A.saves[d]), b = JSON.parse(R.saves[d]);
+        assert.deepEqual(b.campaign, a.campaign);
+        assert.deepEqual(b.staff, a.staff);
+        assert.equal(b.standArchetype, a.standArchetype);
+      }
     });
   }
 

@@ -369,11 +369,13 @@ if (G.reg.regulars[0].absence !== 'returning') fails.push(`Mara should be return
     const type = G.moment.active();
     seen.push(type);
     if (type === 'returning') {
-      const rm = momentBody().match(/^(\w+) is back\. Giving you another chance after (walking out yesterday|trying Glasshouse|a rough patch)\.$/);
+      const rm = momentBody().match(/^(\w+) is back\. Giving you another chance after (walking out yesterday|walking out last time|trying Glasshouse|a rough patch)\.$/);
       const rr = rm && G.reg.regulars.find(x => x.name === rm[1]);
       const lastWalk = rr && [...(rr.events || [])].reverse().find(e => e.outcome === 'balked' || e.outcome === 'defected');
+      const today = G.stats().day;
       const whyOk = rm && (rm[2] === 'a rough patch' ? !lastWalk
-        : rm[2] === 'walking out yesterday' ? lastWalk && (lastWalk.outcome === 'balked' || lastWalk.outcome === 'defected')
+        : rm[2] === 'walking out yesterday' ? lastWalk && lastWalk.outcome === 'balked' && lastWalk.day === today - 1
+        : rm[2] === 'walking out last time' ? lastWalk && lastWalk.outcome === 'balked' && lastWalk.day < today - 1
         : lastWalk && lastWalk.outcome === 'defected');
       if (!rm || !rr || rr.absence !== 'returning' || !whyOk)
         fails.push(`returning moment copy wrong: "${momentBody()}"`);

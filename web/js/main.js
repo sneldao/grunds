@@ -30,8 +30,8 @@ import { AudioEngine } from './audio.js';
 import { Exchange, seeded } from './exchange.js';
 import { salePrice, operatingCosts, hedgeTerms, quoteDayPlan, campaignVerdict, weekStanding, standingNudge, VERDICT_GATES } from './economy.js';
 import { Regulars, regularReturns } from './regulars.js';
-import { ruthCloseLine, waveCall, batchAdvice } from './dayStories.js';
-import { WalkinPool, womReturnees, dossierLines, stageFor, stageLabel, feeling, CANON_DRINKS, seedCityNames, seedCastNames, castName } from './identity.js';
+import { ruthCloseLine, waveCall, batchAdvice, weekMemory } from './dayStories.js';
+import { WalkinPool, womReturnees, dossierLines, stageLabel, feeling, CANON_DRINKS, seedCityNames, seedCastNames, castName } from './identity.js';
 import { profileView, CAST_PROFILES } from './cast.js';
 import { planAttendance, incidentCost, ABSENCE_WORD, rivalCrossNotice } from './consequences.js';
 import { streetForDay, boardLine, neighborQueues, ORIGINS, originDef, validOrigin, originKey, originPull, houseRead, rivalTells, planTheatre, theatreAt, capitalForDay, capitalDrinks } from './street.js';
@@ -128,6 +128,7 @@ const campaignSeed = urlParams.get('seed') ? +urlParams.get('seed') : (city ? ci
 // the moment the first brief renders.
 const worldPrompt = (urlParams.get('world') || '').trim().slice(0, WORLD_PROMPT_MAX);
 const autoPrompt = (urlParams.get('prompt') || '').trim().slice(0, FRANCHISE.promptMax);
+let standArchetype = archetypeFor(autoPrompt || '');
 const hackathonMode = urlParams.has('hackathon');
 // Pillar 3 — an optional free FRED API key makes the live snapshot reliable
 // (keyless fredgraph.csv is often bot-walled). Supplied via ?fredKey= and
@@ -780,8 +781,8 @@ let weekHire = 'ruth', hireLocked = false, quietCarry = 0;
 let maintenanceBill = 0, tipsForgoneToday = 0;
 let pastryCut = 0;     // staged share of tomorrow's case to skip, 0..1
 const RUTH_CAUSES = {
-  rush: 'It’s the lunch rush, every day — the line never ends and I’m the whole bar.',
-  opens: 'Four 5ams in a row. The opens are killing me — I don’t sleep, I just close my eyes at the counter.',
+  rush: 'Yesterday was hard. I could still hear the queue when I got home.',
+  opens: 'It’s the early starts. I close my eyes and I’m back at the counter.',
 };
 let apprenticeHiredToday = false, rivalStrategy = 'DEFAULT', dayMods = {};
 // PR-B2 — reactive AI: the rival notices the player's moves during the day
@@ -1471,7 +1472,7 @@ function beats() {
     if (ch.wave) {
       rig.shake(0.3);
       if (prebatched) { fx.toast(`the wave hits a warm till — ${ctx.batchUnits} cups reserved`, 'good'); prebatchHelped = true; }
-      else fx.toast('the wave hits a cold bar — 4 minutes a cup', 'bad');
+      else fx.toast('the wave hits a cold bar — each matcha takes four times the work', 'bad');
     }
   }
   if (dayMin >= 840) fx.notebook(false);   // it only ever closes here; opening is the `notebook` button's job
@@ -1640,7 +1641,7 @@ function waveRead() {
     ? `${waveBatchServed} batch cups poured${waveStockoutAt ? ` · the batch ran dry around ${dryAt}` : ` · ${left} left on the bar`}`
     : lever === 'deal'
       ? `the ${fmt(ECON.matchaDeal)} deal cut queue-abandonment odds to a quarter — milk or card incidents can still lose orders`
-      : 'every matcha poured made-to-order — four minutes a cup';
+      : 'every matcha poured made-to-order — four times the bar work';
   const tomorrow = lever === 'prep'
     ? 'tomorrow — ' + batchAdvice(left, dryAt)
     : lever === 'deal'
@@ -2186,7 +2187,7 @@ function buildIdrisMemory(snap) {
     contractsTaken, settledCount, ignoredAdvice,
     loyal: contractsTaken >= 2,
     lastHedge: snap.lastHedge ?? null,
-    boardMoved: snap.indexPrev != null ? snap.index - snap.indexPrev : 0,
+    boardMoved: snap.indexPrev > 0 ? snap.index / snap.indexPrev - 1 : 0,
     houseLot: LOT_CATALOG[lotState.house]?.name || lotState.house,
     houseRoast: houseEntry?.roast ?? null,
     houseAge: lotState.age(lotState.house, snap.day),
@@ -2346,7 +2347,8 @@ function stageDayPlan(patch = {}) {
     if (!STAFFING_CHOICES.includes(patch.staffing)) return false;
     // The robot replaced both of them. Home and the apprentice are Ruth's.
     if (hireLocked && weekHire === HIRE_ROBOT && patch.staffing !== 'work') return false;
-    if (patch.staffing !== 'work' && !canChooseStaffing(day, baristaCondition) && ruthRestOffer !== day) return false;
+    if (!onRobotHire() && ruthRestDay === day && patch.staffing !== 'home') return false;
+    if (patch.staffing !== 'work' && !canChooseStaffing(day, baristaCondition) && ruthRestOffer !== day && ruthRestDay !== day) return false;
     cand.staffing = patch.staffing;
   }
   if (patch.marketing !== undefined) {
@@ -2380,7 +2382,7 @@ function planSnapshot() {
     debt: exchange.debt,
     contract: exchange.contract ? { price: exchange.contract.price, units: exchange.contract.units, fee: exchange.contract.fee } : null,
     extraFee: contractFeeExtra,
-    staffCondition: ruthRestOffer === day ? Math.min(baristaCondition, 0.54) : baristaCondition,
+    staffCondition: ruthRestOffer === day || ruthRestDay === day ? Math.min(baristaCondition, 0.54) : baristaCondition,
   };
 }
 
@@ -4602,6 +4604,7 @@ function showMorningBrief() {
     // The lease is one line on day 1, not this row. Once it locks, the
     // robot cannot be sent home and the apprentice is not on the rota.
     if (hireLocked && weekHire === HIRE_ROBOT) staffRow.style.display = 'none';
+    else if (ruthRestDay === day) { staffRow.style.display = ''; staffRow.textContent = 'Ruth’s day off — promised. Solo bar today.'; }
     else if (canChooseStaffing(day, baristaCondition) || earnedRest) {
       staffRow.style.display = '';
       const t = document.createElement('div');
@@ -4636,14 +4639,8 @@ function showMorningBrief() {
       // Phase 4 — Ruth's arc, played in the staffing row. A promised rest
       // day forces home (no choice to make); otherwise, once she's fading,
       // the player can ask what's wrong, then promise her tomorrow off —
-      // locking tomorrow's staffing for a friend who becomes a regular.
-      if (ruthRestDay === day) {
-        const note = document.createElement('div');
-        note.style.cssText = 'font-size:var(--fs-1);margin-top:6px;font-style:italic';
-        note.textContent = 'Ruth’s day off — promised. Solo bar today; she’ll be back.';
-        staffRow.append(note);
-        if (planDraft) planDraft.staffing = 'home';
-      } else if (baristaCondition < 0.55 && !ruthAsked) {
+      // locking tomorrow's staffing. Her guest still has to earn each visit.
+      if (baristaCondition < 0.55 && !ruthAsked) {
         const ask = document.createElement('button');
         ask.id = 'brief-ruth-ask';
         ask.textContent = 'ask her what’s wrong';
@@ -4659,7 +4656,7 @@ function showMorningBrief() {
           if (day < CAMPAIGN.days) {
             const prom = document.createElement('button');
             prom.id = 'brief-ruth-promise';
-            prom.textContent = 'promise her tomorrow off — she’ll bring a friend';
+            prom.textContent = day + 2 <= CAMPAIGN.days ? 'promise her tomorrow off — she’ll introduce a friend' : 'promise her tomorrow off';
             prom.style.cssText = 'margin-top:6px';
             prom.onclick = () => {
               ruthRestDay = Math.min(day + 1, CAMPAIGN.days);
@@ -4673,7 +4670,7 @@ function showMorningBrief() {
       } else if (ruthAsked && ruthRestDay > 0 && ruthRestDay >= day) {
         const note = document.createElement('div');
         note.style.cssText = 'font-size:var(--fs-1);margin-top:6px;font-style:italic';
-        note.textContent = `promised: Ruth rests day ${ruthRestDay} — and she’ll bring someone.`;
+        note.textContent = `promised: Ruth rests day ${ruthRestDay}`;
         staffRow.append(note);
       }
       try {
@@ -4806,19 +4803,23 @@ function renderHireLine() {
   obj.style.display = '';
   obj.textContent = '';
   for (const c of [...(obj.children || [])]) c.remove?.();
-  const ruth = document.createElement('span');
+  const ruth = document.createElement('button');
   ruth.id = 'brief-hire-ruth';
-  ruth.textContent = 'Keep Ruth';
+  ruth.type = 'button';
+  ruth.textContent = `Keep Ruth · ${fmt(CAMPAIGN.staffDayRate, 0)}`;
+  ruth.setAttribute('aria-pressed', String(weekHire === 'ruth'));
   ruth.onclick = () => stageWeekHire('ruth');
   const or = document.createElement('span');
   or.textContent = ' or ';
-  const bot = document.createElement('span');
+  const bot = document.createElement('button');
   bot.id = 'brief-hire-robot';
-  bot.textContent = 'lease the robot.';
+  bot.type = 'button';
+  bot.textContent = `lease the robot · ${fmt(CAMPAIGN.staff.robotDayRate, 0)}`;
+  bot.setAttribute('aria-pressed', String(weekHire === HIRE_ROBOT));
   bot.onclick = () => stageWeekHire(HIRE_ROBOT);
   obj.append(ruth, or, bot);
   const terms = document.createElement('div');
-  terms.textContent = `Robot: ${fmt(CAMPAIGN.staff.robotDayRate, 0)}/day, two heads at five in line. Fewer tips and return visits. One ${fmt(CAMPAIGN.staff.maintenanceCallout, 0)} service day on a single head.`;
+  terms.textContent = `Daily rate, locked all week. Robot: faster at five in line, fewer tips and return visits. One slower day with a ${fmt(CAMPAIGN.staff.maintenanceCallout, 0)} call-out.`;
   obj.appendChild(terms);
 }
 
@@ -4826,7 +4827,9 @@ function stageWeekHire(which) {
   if (!canStageHire(day, { softDay, locked: hireLocked })) return false;
   if (which !== 'ruth' && which !== HIRE_ROBOT) return false;
   weekHire = which;
-  renderHireLine();
+  const ruth = $('brief-hire-ruth'), bot = $('brief-hire-robot');
+  if (ruth) ruth.setAttribute('aria-pressed', String(weekHire === 'ruth'));
+  if (bot) bot.setAttribute('aria-pressed', String(weekHire === HIRE_ROBOT));
   renderPlanQuote();
   return true;
 }
@@ -4884,7 +4887,7 @@ function capturePreDawn(enteringDay) {
     saveWeek(localStorage, {
       seed: seedNow(),
       day: enteringDay,
-      playerName, standName, playerRole, perkBg, houseOrigin,
+      playerName, standName, standArchetype, playerRole, perkBg, houseOrigin,
       softWeekDone: !!softWeekDone,
       anchor: marketAnchor,   // pillar 3 — the week's market snapshot rides the save
       weather: weatherAnchor,   // pillar 4 — and so does the week's real sky
@@ -4920,11 +4923,12 @@ function capturePreDawn(enteringDay) {
         grudge: { ...samGrudge },
         prices: Object.fromEntries(Object.entries(CAMPAIGN.rivalStrategies).map(([k, s]) => [k, s.price])),
       },
-      campaign: { cRev, cCost, cOps, cBalked, cServed, cDef, cRivalServed, cRivalChoices, settledPaid },
+      campaign: { cRev, cCost, cOps, cBalked, cServed, cDef, cRivalServed, cRivalChoices, settledPaid, campaignDays, lastDayStats, lastHedge, tapePrev, idrisHeldSack },
       snubs: { ...snubs },
       staff: {
         baristaCondition, weekHire, hireLocked, ruthSkill, samTruce, quietCarry,
         ruthNoticed, ruthAsked, ruthRestDay, ruthReturned,
+        ruthRestOffer, trainingTotal, baristaRested,
         contractsTaken, settledCount, ignoredAdvice,
         ruthStance: ruthStance || 'steady',
       },
@@ -4932,8 +4936,10 @@ function capturePreDawn(enteringDay) {
   } catch { /* private mode — the week still plays */ }
 }
 function applySavedWeek(save) {
+  autoPromptFired = true;
   if (save.playerName) playerName = save.playerName;
   if (save.standName) standName = save.standName;
+  if (save.standName) standArchetype = save.standArchetype || archetypeFor(autoPrompt || '');
   if (save.standName) applyStandLook();
   if (save.playerRole) playerRole = save.playerRole;
   if (save.perkBg) {
@@ -5030,6 +5036,12 @@ function applySavedWeek(save) {
   cBalked = c.cBalked || 0; cServed = c.cServed || 0; cDef = c.cDef || 0;
   cRivalServed = c.cRivalServed || 0; cRivalChoices = c.cRivalChoices || 0;
   settledPaid = c.settledPaid || 0;
+  campaignDays = Array.isArray(c.campaignDays) ? c.campaignDays : [];
+  lastDayStats = c.lastDayStats || null;
+  lastHedge = c.lastHedge || 'hold';
+  tapePrev = c.tapePrev ?? exchange.history.at(-2)?.index ?? 1;
+  idrisHeldSack = !!c.idrisHeldSack;
+  weekOpStart = new Map(regulars.regulars.map(r => [r.name, r.op]));
   const st = save.staff || {};
   if (st.baristaCondition != null) baristaCondition = st.baristaCondition;
   if (st.weekHire) weekHire = st.weekHire;
@@ -5044,6 +5056,7 @@ function applySavedWeek(save) {
   if (st.quietCarry != null) quietCarry = st.quietCarry;
   ruthNoticed = !!st.ruthNoticed; ruthAsked = !!st.ruthAsked;
   ruthRestDay = st.ruthRestDay || 0; ruthReturned = !!st.ruthReturned;
+  ruthRestOffer = st.ruthRestOffer || 0; trainingTotal = st.trainingTotal || 0; baristaRested = !!st.baristaRested;
   contractsTaken = st.contractsTaken || 0; settledCount = st.settledCount || 0;
   ignoredAdvice = st.ignoredAdvice || 0;
   softWeekDone = !!save.softWeekDone;
@@ -5153,10 +5166,11 @@ function prepareDay(d) {
   syncBarStaff(planDraft && planDraft.staffing);
   if (ruthRestDay > 0 && d === ruthRestDay + 1 && !ruthReturned) {
     ruthReturned = true;
-    const cand = walkins.heads.find(h => h.visits === 0) || walkins.heads[0];
+    const cand = walkins.heads.find(h => h.visits === 0);
     if (cand) {
-      cand.visits = 5; cand._op = 0.5; cand.stage = stageFor(5, 0.5);
-      fx.toast(`Ruth brought ${cand.name} — she’s a regular now`, 'good');
+      cand._op = 0.5;
+      cand.referredByRuth = true;
+      fx.toast(`Ruth wants you to meet ${cand.name}.`, 'good');
     }
   }
   // Phase 2 — the cellar persists across days (stocks roast and age); only
@@ -5609,8 +5623,13 @@ function campaignClose(insolvent = false) {
     fx.card('DEUCE', 'neither side blinks — the week is a draw');
     fx.toast('DEUCE — both chalkboards hold; the street stays split', 'warn');
   }
+  const returns = regularReturns(regulars.regulars, day);
+  try { world.setRegularMugs?.(returns.mugs); } catch {}
   scheduleRun(() => {
-    fx.receipt({ lines, verdict: v });
+    fx.receipt({ lines, verdict: v,
+      summary: weekMemory({ standName, ...returns,
+        top: returns.top && { ...returns.top, name: castName(returns.top.name) },
+        restDay: ruthRestDay, day, robot: onRobotHire(), contracts: contractsTaken }) });
     refreshStands();
     if ($('again')) { $('again').style.display = ''; $('again').textContent = '↺ run another week'; }
     // Challenge link: the week was a seed — share it so a friend plays the
@@ -5709,8 +5728,7 @@ function updateHUD() {
   // a lever window opens once per opening: halo at the board + one toast
   const winNow = !!(lv.batch.window || lv.reprice.window);
   if (winNow && !_leverWin) {
-    if (patrons.queueLength >= 5) fx.toast('The line’s past five — Ruth glances at the board.', '');
-    else fx.toast('The batch is nearly gone — Ruth glances at the board.', '');
+    fx.toast(patrons.queueLength >= 5 ? 'Five or more in line — check the board.' : 'The batch is nearly gone — check the board.', '');
     _winHaloUntil = performance.now() + 6000;
   }
   _leverWin = winNow;
@@ -7167,7 +7185,7 @@ function applyPerk() {
 // hours, pull) — this is the half the street can see.
 function applyStandLook() {
   try {
-    const look = lookForArchetype(archetypeFor(autoPrompt || ''));
+    const look = lookForArchetype(standArchetype);
     world.setStandLook?.({ name: standName, look });
   } catch {}
 }
@@ -7239,7 +7257,7 @@ if ($('lic-sign')) $('lic-sign').onclick = signLicence;
 
 // ---- tutorial: 3 steps, then the floor runs. Headless + ?skipTutorial bypass it.
 const TUT_STEPS = [
-  { k: 'BEFORE YOU OPEN', t: 'THE LINE', b: `Students arrive at <b>14:00</b> for matcha. Made to order, each cup takes <b>4 minutes</b>. Buy ${ECON.batchUnits} cups for <b>${fmt(ECON.batchCost)}</b> (leftovers spoil) or cut the price to <b>${fmt(ECON.matchaDeal)}</b> — pick one. They walk once the line passes <b>5</b>.` },
+  { k: 'BEFORE YOU OPEN', t: 'THE LINE', b: `Students arrive at <b>14:00</b> for matcha. Making each cup to order takes <b>four times the bar work</b>. Buy ${ECON.batchUnits} cups for <b>${fmt(ECON.batchCost)}</b> (leftovers spoil) or cut the price to <b>${fmt(ECON.matchaDeal)}</b> — pick one. Some may walk once the line passes <b>5</b>.` },
 ];
 function showTutStep(n) {
   tutStep = n;
@@ -7436,7 +7454,7 @@ function syncFloorCues(nowMs) {
   const live = openingTeach() && day === 1 && phase === 'trading' && !closed && !modals.top();
   // Ruth’s card sits over the HUD. The three beats wait until it is dismissed,
   // so reading it does not skip the pastry case.
-  if (coachBlocksCues()) {
+  if (coachBlocksCues() || momentActive) {
     if (!cueRun) cueRun = { elapsed: 0, lastNow: nowMs, index: 0, shown: -1, hidden: true, done: false };
     cueRun.lastNow = nowMs;
     cueRun.hidden = true;
@@ -7549,7 +7567,7 @@ function coachTick() {
       ? `${waveBatchServed} batch cups poured${waveBalked ? ` · ${waveBalked} walked` : ' · none walked yet'} — a batch cup uses less bar time`
       : repriced
         ? `${waveServed} served · ${waveBalked} walked — the deal lowers queue-abandonment odds, it doesn’t prevent every walk`
-        : `${waveServed} served · ${waveBalked} walked — made-to-order is four minutes a cup`;
+        : `${waveServed} served · ${waveBalked} walked — made-to-order matcha takes four times the bar work of a batch cup`;
     coachShow(`<b>the wave read</b> — what the 14:00 rush did. ${seen}. The evening card at 17:00 sums it up.`, [['got it', coachHide]]);
     return;
   }
@@ -7832,7 +7850,7 @@ function momentScan() {
     if (!r) continue;
     if (r.absence === 'returning') {
       const last = (r.events || []).length ? r.events[r.events.length - 1] : null;
-      const why = last && last.outcome === 'balked' ? 'walking out yesterday'
+      const why = last && last.outcome === 'balked' ? (last.day === day - 1 ? 'walking out yesterday' : 'walking out last time')
         : last && last.outcome === 'defected' ? 'trying Glasshouse' : 'a rough patch';
       momentEnqueue('returning', `ret:${r.name}`, { name: r.name, why, patron: p, idx: p.regularIdx });
     } else if (r.absence !== 'away' && r.absence !== 'lost' && dayMin < 630 && !greetedToday.has(`cast:${r.name}`)) {
