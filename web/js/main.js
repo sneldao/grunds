@@ -30,7 +30,7 @@ import { AudioEngine } from './audio.js';
 import { Exchange, seeded } from './exchange.js';
 import { salePrice, operatingCosts, hedgeTerms, quoteDayPlan, campaignVerdict, weekStanding, standingNudge, VERDICT_GATES } from './economy.js';
 import { Regulars, regularReturns } from './regulars.js';
-import { ruthCloseLine, waveCall, batchAdvice, weekMemory } from './dayStories.js';
+import { ruthCloseLine, waveCall, batchAdvice, weekMemory, crossingMemory, referredGuestMemory } from './dayStories.js';
 import { WalkinPool, womReturnees, dossierLines, stageLabel, feeling, CANON_DRINKS, seedCityNames, seedCastNames, castName } from './identity.js';
 import { profileView, CAST_PROFILES } from './cast.js';
 import { planAttendance, incidentCost, ABSENCE_WORD, rivalCrossNotice } from './consequences.js';
@@ -5627,10 +5627,13 @@ function campaignClose(insolvent = false) {
   const returns = regularReturns(regulars.regulars, day);
   try { world.setRegularMugs?.(returns.mugs); } catch {}
   scheduleRun(() => {
+    const crossings = crossingMemory(regulars.regulars, day);
     fx.receipt({ lines, verdict: v,
       summary: weekMemory({ standName, ...returns,
         top: returns.top && { ...returns.top, name: castName(returns.top.name) },
-        restDay: ruthRestDay, day, robot: onRobotHire(), contracts: contractsTaken }) });
+        restDay: ruthRestDay, day, robot: onRobotHire(), contracts: contractsTaken, quiet: quietCarry,
+        lost: crossings.lost.map(castName), returned: crossings.returned.map(castName), crossed: crossings.crossed.map(castName),
+        ruthGuest: referredGuestMemory(walkins.heads) }) });
     refreshStands();
     if ($('again')) { $('again').style.display = ''; $('again').textContent = '↺ run another week'; }
     // Challenge link: the week was a seed — share it so a friend plays the

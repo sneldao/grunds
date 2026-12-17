@@ -33,12 +33,40 @@ export function waveCall({ day, lever, ratio, waveBalked, waveStockoutAt }) {
 
 // The week, as the street would remember it: only things that actually
 // happened — real returns, a kept promise, real contracts. No invented visits.
-export function weekMemory({ standName, mugs, top, restDay, day, robot, contracts }) {
+const nameList = names => names.length <= 1 ? (names[0] || '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+export function crossingMemory(roster, throughDay) {
+  const lost = [], returned = [], crossed = [];
+  for (const r of roster || []) {
+    const events = (r.events || []).filter(e => e.day == null || e.day <= throughDay);
+    const lastDefect = events.reduce((at, e, i) => e.outcome === 'defected' ? i : at, -1);
+    if (r.absence === 'lost') { lost.push(r.name); continue; }
+    if (lastDefect < 0) continue;
+    const cameBack = events.slice(lastDefect + 1).some(e => e.outcome === 'served');
+    if (cameBack) returned.push(r.name);
+    else crossed.push(r.name);
+  }
+  return { lost, returned, crossed };
+}
+
+export function referredGuestMemory(heads) {
+  const h = (heads || []).find(x => x.referredByRuth);
+  if (!h) return null;
+  const days = new Set((h.events || []).filter(e => e.outcome === 'served').map(e => e.day));
+  return days.size ? { name: h.name, visits: days.size } : null;
+}
+
+export function weekMemory({ standName, mugs, top, restDay, day, robot, contracts, quiet = 0, lost = [], returned = [], crossed = [], ruthGuest = null }) {
   const faces = top ? `${top.name} came in ${top.streak} days running.` : '';
   const shelf = mugs ? `${mugs} ${mugs === 1 ? 'mug' : 'mugs'} on the shelf at ${standName}.` : '';
   const shift = robot ? 'The robot took the bar this week.' : restDay > 0 && restDay <= day ? `You kept your promise. Ruth took day ${restDay} off.` : '';
   const cover = contracts >= 2 ? `Idris wrote you ${contracts} contracts.` : '';
-  return [shelf, faces, shift, cover].filter(Boolean).join(' ');
+  const hush = quiet > 0 ? (robot ? 'The room is quieter for it.' : 'The robot week left the room quiet.') : '';
+  const gone = lost.length ? `${nameList(lost)} ${lost.length === 1 ? 'goes' : 'go'} to Glasshouse now.` : '';
+  const back = returned.length ? `${nameList(returned)} crossed to Glasshouse, then came back.` : '';
+  const over = crossed.length ? `${nameList(crossed)} crossed to Glasshouse.` : '';
+  const guest = ruthGuest ? `${ruthGuest.name} came because Ruth sent them.` : '';
+  return [shelf, faces, shift, cover, hush, gone, back, over, guest].filter(Boolean).join(' ');
 }
 
 // The wave's forward line: what the leftovers and the dry spell actually
