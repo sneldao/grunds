@@ -146,6 +146,7 @@ async function child(seed, cosmeticSeed, frameMs = 100) {
   document.getElementById('open').click();
   for (let day = 1; day <= CAMPAIGN.days; day++) {
     if (game.phase !== 'planning') break;
+    assert.equal(game.world.dirtyCount(), 0, `day ${day} opened with dirty tables`);
     if (day === 1) {
       game.stageMenu({ prices: { latte: 3.6, flat: 3.4 }, offered: { mocha: false } });
     }
@@ -207,7 +208,11 @@ async function child(seed, cosmeticSeed, frameMs = 100) {
   let resetDay = null;
   if (!crash && game.phase === 'finale') {
     try {
+      // A restart after a busy close must not divert tomorrow's guests.
+      for (const seat of game.world.seats) game.world.markTableDirty(seat.table);
+      assert.ok(game.world.dirtyCount() >= 3, 'fixture must exercise all-dirty room pressure');
       game.reset(false);
+      assert.equal(game.world.dirtyCount(), 0, 'reset kept the old table pressure');
       if (game.phase !== 'planning') {
         resetDay = { error: 'reset left phase ' + game.phase };
       } else {

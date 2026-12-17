@@ -212,13 +212,14 @@ if (process.argv[2] === '--donor') {
     }
   });
 
-  for (const resumeDay of [2, 3, 4]) {
+  for (const resumeDay of [2, 3, 4, 5]) {
     test(`resume: day-${resumeDay} dawn save replays the rest of the week identically`, () => {
       const f = join(tmpdir(), `grunds-resume-${process.pid}-${resumeDay}.json`);
       writeFileSync(f, A.saves[resumeDay]);
       let R;
       try { R = run('--resume', 7, 1, f); } finally { try { unlinkSync(f); } catch {} }
       assert.equal(R.crash, null, R.crash);
+      assert.deepEqual(R.strays, [], 'unexpected randomness after resume');
       const expected = A.days.filter(d => d.day >= resumeDay);
       assert.equal(R.days.length, expected.length,
         `resumed run played ${R.days.length} days, expected ${expected.length} from day ${resumeDay}`);
