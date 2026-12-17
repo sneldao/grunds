@@ -1,4 +1,6 @@
 {
+  "buildCommand": "node verify-release.cjs",
+  "outputDirectory": ".",
   "rewrites": [
     {
       "source": "/agentmail/:path*",

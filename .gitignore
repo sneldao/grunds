@@ -15,9 +15,10 @@ dist/
 .out/*.csv
 !data/
 
-# Vercel deploy staging — deploy/vercel-proxy keeps only vercel.json in git
+# Vercel staging: track only the routing config and release guard.
 deploy/vercel-proxy/*
 !deploy/vercel-proxy/vercel.json
+!deploy/vercel-proxy/verify-release.cjs
 
 # Agent tool state (per-user, never part of the build)
 .commandcode/
