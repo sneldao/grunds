@@ -472,7 +472,8 @@ if (planSeen) {
   check('plan card deal line, no extra fee before noon', planSeen.actions.some(a => a === 'Matcha deal · £4.20 a cup · they’ll wait longer'), planSeen.actions.join(' | '));
   check('plan card wait line', planSeen.actions.some(a => a === 'Wait and see · every cup made to order'), planSeen.actions.join(' | '));
   check('plan card shows before 14:00', planSeen.dayMin < 840, `dayMin=${planSeen.dayMin}`);
-  check('plan card details merge', planSeen.details.includes('what’s the difference?') && planSeen.details.includes('A batch is made ahead, so the rush moves faster — leftovers spoil. A deal doesn’t speed Ruth up, but people wait longer before leaving. Waiting keeps your options open; after noon, a first change of plan costs a little extra.'), planSeen.details.slice(0, 200));
+  check('plan explains the batch and the deal', planSeen.details.includes('what’s the difference?') && planSeen.details.includes('leftovers spoil') && planSeen.details.includes('people wait longer'), planSeen.details);
+  check('wait shows the lever deadline without promising a universal late fee', planSeen.details.includes('until 16:00') && !planSeen.details.includes('after noon, a first change of plan costs a little extra'), planSeen.details);
   writeFileSync(join(LOGS, 'plan-card.txt'), planSeen.text);
 }
 check('plan outranks a queued counter moment for the next slot', prioWon, `done=${G.moment.done().join(',')}`);
