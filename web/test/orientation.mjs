@@ -409,7 +409,7 @@ writeFileSync(join(LOGS, 'first-morning-visible.txt'), primary);
 
 const prepBtns = () => collect(byId('brief-prep'), c => c.tagName === 'BUTTON' && c.dataset && c.dataset.prep);
 check('three full choices in order batch → deal → wait', prepBtns().map(b => b.dataset.prep).join(',') === 'batch,reprice,hold', prepBtns().map(b => b.dataset.prep).join(','));
-check('guided batch carries the one-line copy + tag', (() => { const t = deepText(prepBtns()[0]); return t.includes('Starter batch') && t.includes('£40.00 now · 40 cups ready at 14:00, served faster') && t.includes('Recommended for your first day'); })(), deepText(prepBtns()[0]));
+check('guided batch carries the one-line copy + tag', (() => { const t = deepText(prepBtns()[0]); return t.includes('Starter batch') && t.includes('£40.00 now · 40 cups ready at 14:00, served faster') && t.includes('Leftovers spoil'); })(), deepText(prepBtns()[0]));
 check('deal one-line copy', deepText(prepBtns()[1]).includes('Matcha deal') && deepText(prepBtns()[1]).includes('£4.20 a cup · they’ll wait longer'), deepText(prepBtns()[1]));
 check('wait one-line copy', deepText(prepBtns()[2]).includes('Wait and see') && deepText(prepBtns()[2]).includes('Every cup made to order — decide later'), deepText(prepBtns()[2]));
 {

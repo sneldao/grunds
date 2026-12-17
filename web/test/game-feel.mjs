@@ -134,7 +134,7 @@ ok(/touch-action: none/.test(index), 'canvas has no touch-action guard');
 ok(/@media \(max-width: 640px\)/.test(index), 'no small-screen layout pass');
 ok(/#sys \{ top: auto;/.test(index) && /bottom: calc\(var\(--lever-h\) \+ 12px\)/.test(index), 'sys row overlaps the HUD clock on phones');
 console.log('SHARE   seed challenge on the verdict; MIX glued; MOBILE holds 390px');
-ok(/rivalServed.*coinBurst/.test(main), 'rival sales have no coin payoff');
+ok(/e\.type === 'rivalServed'\)\s*\{\s*rivalServed\+\+;\s*fx\.coinBurst\(LAYOUT\.rival\.x,/.test(main), 'rival sales have no coin payoff at Glasshouse');
 console.log('RIVAL   sign burns with their line, camera shows first blood, coins on their sales');
 
 // 16) Price copy comes from ECON — no third £40 / £4.20 literal trap.
@@ -180,7 +180,9 @@ ok(/else \{[\s\S]*?if \(speed <= 300\) rig\.focus\(world\.focus\.counter, 11, 3\
 ok(/else \{[\s\S]*?world\.setPlantHealth\(12\)/.test(block), 'loss does not wilt the plant to 12');
 ok(/queueMicrotask\(\(\) => \{ try \{ world\.setPlantHealth\(12\)/.test(block), 'loss wilt does not survive the same-tick HUD paint');
 ok(/rig\.shake\(0\.3\)/.test(main), '14:00 wave-start shake is no longer 0.3');
-ok(/No pre-batch — the wave ate you\./.test(main), 'flop verdict copy changed');
+const waveRead = main.slice(main.indexOf('function waveRead()'), main.indexOf('function residualEveningCups()'));
+ok(/ratio <= 0\.15\s*\? 'A few walked during the wave\.'\s*: 'It was a tough wave for the bar\.'/.test(waveRead), 'the no-lever verdict must distinguish a few walkouts from a rough wave');
+ok(!waveRead.includes('a batch would have kept them'), 'a walkout does not prove that faster service would have saved the sale');
 ok(/!waveBalked\s*\?[\s\S]*?'The wave passed quietly\.'[\s\S]*?ratio <= 0\.06[\s\S]*?'The raw bar held/.test(main),
   'no-lever verdict ignores how bad the wave actually was');
 ok(/close now · forfeit ~\$\{residual\}/.test(main) && /still coming/.test(main),

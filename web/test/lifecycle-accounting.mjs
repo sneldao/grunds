@@ -94,6 +94,7 @@ console.warn = (...a) => { if (!String(a[0]).startsWith('THREE.')) _w(...a); };
 console.error = (...a) => { if (!String(a[0]).startsWith('THREE.')) _e(...a); };
 
 let now = 1000;
+globalThis.performance = { now: () => now };   // input debounce rides the fake RAF clock — two sim days must not land as 250ms of wall time
 function runFrames(n, answerAsks = true) { for (let f = 0; f < n; f++) { now += 100; const cb = rafCb; rafCb = null; if (!cb) throw new Error('loop stopped'); cb(now); if (answerAsks && G.ask && G.ask.active()) G.resolveOffer(false); } }
 
 await import('../js/main.js');
@@ -389,6 +390,7 @@ await new Promise(r => setTimeout(r, 5400));
   G.stageDayPlan({ hedge: 'hold' }); G.commitDayPlan();
   runFrames(5);
   registry.get('reprice').click();
+  if (!G.patrons.repriced) fails.push('day-2 reprice click did not reprice');
   runTo(1025);
   G.resolveEvening('topup');
   if (G.stats().batchUnits !== 0) fails.push(`topup on a price-cut day should coerce to hold, got ${G.stats().batchUnits} cups`);
@@ -401,6 +403,7 @@ await new Promise(r => setTimeout(r, 5400));
   G.continueFromReview(); await new Promise(r => setTimeout(r, 10));
   G.stageDayPlan({ hedge: 'hold' }); G.commitDayPlan();
   runFrames(5);
+  if (G.phase !== 'trading' || G.stats().day !== 3) fails.push(`day-3 prep click needs trading day 3, got ${G.phase}/${G.stats().day}`);
   registry.get('prebatch').click();
   const before = G.stats().batchUnits;
   if (before !== ECON.batchUnits) fails.push(`prep should buy ${ECON.batchUnits} cups, got ${before}`);
@@ -564,6 +567,40 @@ await new Promise(r => setTimeout(r, 5400));
     if (pt.includes('Mara has started going to Glasshouse.')) fails.push('justLost line repeated on day 5');
     if (!pt.includes('Mara’s seat is empty — they go to Glasshouse now.')) fails.push(`day-5 empty-seat line missing: ${pt}`);
   }
+}
+
+// Emergency pours bill the till even when the sale dies at the counter.
+// Isolated: a dry cellar makes every purchaseCup an emergency sack, and one
+// fabricated serve event per tick removes wave/offer overlap.
+G.reset();
+{
+  G.stageDayPlan({ hedge: 'hold' });
+  if (!G.commitDayPlan().ok) fails.push('emergency-fixture commit failed');
+  for (const e of Object.values(G.exc.lots.lots)) e.stock = 0;
+  G.showIncident(2);   // the dead card reader — decline it for a cash-only day
+  { let g = 0; while (!G.ask.active() && g++ < 30) runFrames(1, false); }
+  if (G.ask.active()?.o?.id !== 'reader') fails.push(`cash-only fixture expected the reader, got ${G.ask.active()?.o?.id}`);
+  G.resolveOffer(false);
+  const buys = [];
+  const origTick = G.patrons.tick;
+  const start = G.stats();
+  try {
+    G.patrons.tick = () => {
+      const cup = G.exc.purchaseCup('other');
+      buys.push(cup);
+      return [{ type: 'served', p: { regularIdx: -1 }, isMatcha: false, price: 4, stance: 'steady', ...cup }];
+    };
+    runFrames(40, false);
+  } finally {
+    G.patrons.tick = origTick;
+  }
+  const end = G.stats();
+  const failed = end.balked - start.balked, paid = end.served - start.served;
+  const spotSum = buys.reduce((n, c) => n + c.spotCost, 0);
+  if (!failed || !paid || paid + failed !== buys.length) fails.push(`cash-only fixture: ${paid} paid / ${failed} failed in ${buys.length} pours`);
+  if (buys.some(c => !c.emergency) || end.emergencyCups - start.emergencyCups !== buys.length) fails.push('every pour must count as an emergency cup');
+  if (!near(end.emergencySpend - start.emergencySpend, spotSum)) fails.push('emergency spend should include the failed payments');
+  if (!near(end.till - start.till, paid * 4 - spotSum)) fails.push('till should take only paid tickets less every emergency pour');
 }
 
 if (fails.length) { console.error('\nFAIL:\n - ' + fails.join('\n - ')); process.exit(1); }

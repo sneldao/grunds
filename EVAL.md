@@ -2,7 +2,45 @@
 
 How we check gameplay correctness and readiness. Automated regression checks, scripted economy probes, and fresh-player understanding are separate forms of evidence; none alone establishes that the game is engaging.
 
-## Current verification — November 9, 2026: floor tactics, visual polish, and measured +EV hedging
+## Decision economy — December 17, 2026
+
+On `9ea05e5`, passive play averaged £499.75 and the old `optimal` script £461.26.
+It paid for a 40-cup batch every morning and wasted 146.2 cups per week on
+average. Staging avoids a switch fee, not the £40 stock cost. Removing only
+the automatic morning purchase, leaving its existing reactive rules in place,
+raised the mean to £588.62 on the same ten seeds. The script also assumed
+day four was always Gwen, declining unrelated offers and incidents that day.
+
+The game now bills every emergency pour even when the card fails. Before the
+fix, the passive runs on seeds 42, 555 and 77 missed £11.07, £10.65 and
+£25.39 of beans respectively. The effect on net worth is slightly smaller
+because operating costs depend on the till. Prices, demand, wages and verdict
+gates are unchanged.
+
+### After the accounting fix
+
+Run `node web/test/balance-policies.mjs` for the 11-policy grid. To repeat the
+additional comparison, run `node web/test/balance-policies.mjs --single SEED POLICY`
+for seeds 1001 through 1012 and each of the three policies below. Each number
+is mean end-of-campaign net worth; wins compare against passive on the same seed.
+
+| Policy | Standard ten seeds | Wins | Additional twelve seeds | Wins |
+|---|---:|---:|---:|---:|
+| `passive` | £495.16 | — | £441.38 | — |
+| `legacyOptimal` (original script) | £461.26 | 4/10 | £239.21 | 1/12 |
+| `optimal` (revised heuristic) | £877.56 | 9/10 | £647.73 | 11/12 |
+
+The revised script waits for five in line before buying a batch, rests tired
+Ruth instead of hiring a temp, accepts offers and the truce, and pays for the
+card reader, inspection and re-roast. Batch waste averaged 2.9 cups on the
+standard grid. This is a comparison of **bundles** of decisions, not a claim
+that any one choice always wins. The `optimal` name is not a mathematical
+upper bound: `growth` (£1,840.01) and `engaged` (£1,853.94) both earned more
+on the standard grid, while `queue` (£421.16) still trailed passive.
+The simulator checks ledger reconciliation and a deterministic replay, not
+whether the live experience is fun.
+
+## Previous verification — November 9, 2026: floor tactics, visual polish, and measured +EV hedging
 
 Shipped the tactical agency and polish pass addressing playtester themes (overwhelm, lack of agency, presentation, and +EV commodity hedging).
 

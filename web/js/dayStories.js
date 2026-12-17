@@ -30,3 +30,11 @@ export function waveCall({ day, lever, ratio, waveBalked, waveStockoutAt }) {
       ? pick(['The call paid off.', 'The batch earned its keep.', 'Nearly — the batch carried most of them.'])
       : pick(['Tough wave — top up earlier tomorrow.', waveStockoutAt ? 'The batch ran out and the line noticed.' : 'The queue outpaced the bar.', 'The bar couldn\'t keep up with the batch.']);
 }
+
+// The wave's forward line: what the leftovers and the dry spell actually
+// suggest for tomorrow, not a replay of the tutorial.
+export function batchAdvice(left, dryAt) {
+  if (left > 8) return `${left} cups left — try waiting for a queue before buying a batch`;
+  if (dryAt) return `the batch ran dry at ${dryAt} — watch for a top-up at 8 cups before 16:00`;
+  return 'watch the line before topping up at 8 cups';
+}

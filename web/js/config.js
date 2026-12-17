@@ -152,9 +152,8 @@ export const CAMPAIGN = {
   cardFeePct: 0.026,      // card processing on every sale
   sundries: 15,           // insurance, cleaning, waste collection
   // Utilities — split out of sundries so the stand can see what it burns.
-  // Power is a standing charge plus every shot pulled (~£32 on a ~3,000-cup
-  // day); wifi is flat but it carries the card reader, so it can go down.
-  // At typical volume the three lines land near the old £64 sundries.
+  // At cafe scale, 240 cups add 1.44 to the 35 in standing bills.
+  // Broadband carries the card reader, so an outage costs sales.
   utilities: {
     powerStanding: 14,    // £/day meter + fridges + lights, before a cup pours
     powerPerCup: 0.006,   // grinder, boiler, steam wand per drink

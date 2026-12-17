@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 import { holdsClock, isQuiet } from '../js/pace.js';
+import { batchAdvice } from '../js/dayStories.js';
 import { composeLetter } from '../js/letter.js';
 import { archetypeFor, lookForArchetype, ARCHETYPE_LOOK } from '../js/standSpec.js';
 
@@ -158,8 +159,12 @@ test('every cast member has a greeting — an empty table is a silent patron', (
 
 test('the evening card reports the till, and tomorrow reads today', () => {
   assert.ok(/through the till · \$\{waveBalked\} walked/.test(main), 'sales and pours must not share one word');
-  assert.ok(/buy a smaller batch and put the difference into the case/.test(main), 'an unsold batch must say so tomorrow');
-  assert.ok(!/'tomorrow — prep again; top up in the wave once cups hit 8',\n    : lever === 'deal'/.test(main), 'the constant advice must not be the only answer');
+  // tomorrow's batch advice reads the leftovers and the dry spell, real module
+  assert.match(batchAdvice(23, '14:50'), /23 cups left/, 'an unsold batch must say so tomorrow');
+  assert.match(batchAdvice(23, '14:50'), /waiting/, 'leftovers argue for waiting even after an earlier stockout');
+  assert.match(batchAdvice(0, '14:50'), /ran dry at 14:50/, 'a dry batch names the hour it ran out');
+  assert.match(batchAdvice(0, '14:50'), /top-up at 8 cups/, 'a dry batch points at the top-up line');
+  assert.match(batchAdvice(8, null), /watch the line/, 'a steady batch still gets an honest nudge');
 });
 
 // ---- 6. the brief -------------------------------------------------------------

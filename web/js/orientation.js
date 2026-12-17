@@ -15,22 +15,18 @@ export function firstMorningCopy() {
     forecast: 'Students arrive at 14:00 for matcha. How would you like to prepare?',
     openLabel: 'OPEN THE CAFÉ →',
     choosePrompt: 'Choose the sack, set the drum, choose your afternoon plan, then open the café.',
-    lateNote:
-      'You can change this plan until opening. After noon, choosing your first batch costs ' +
-      `${fmt(ECON.batchCost + 4.20)}` +
-      ` (${fmt(40, 0)} stock + ${fmt(4.20)} change-of-plan fee); choosing a late deal costs ${fmt(4.20)}. ` +
-      `Either late change lowers regulars’ warmth. Refilling an existing batch costs ${fmt(40, 0)} without that penalty.`,
+    lateNote: `From noon to 14:00, a first switch costs ${fmt(4.20)} and lowers regulars’ warmth unless five or more are in line. During the rush, switching from wait is free. Stock still costs ${fmt(ECON.batchCost)} per batch.`,
     diff:
       'A batch is made ahead, so the rush moves faster — leftovers spoil. ' +
       'A deal doesn’t speed Ruth up, but people wait longer before leaving. ' +
-      'Waiting keeps your options open; after noon, a first change of plan costs a little extra.',
+      'Waiting keeps your options open until 16:00.',
     choices: [
       {
         key: 'batch',
         id: 'brief-prep-batch',
         label: 'Starter batch',
-        tag: 'Recommended for your first day',
-        line: `${fmt(ECON.batchCost)} now · 40 cups ready at 14:00, served faster`,
+        tag: 'Leftovers spoil',
+        line: `${fmt(ECON.batchCost)} now · ${ECON.batchUnits} cups ready at 14:00, served faster`,
       },
       {
         key: 'reprice',
