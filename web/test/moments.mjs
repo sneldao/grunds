@@ -93,13 +93,14 @@ console.warn = (...a) => { if (!String(a[0]).startsWith('THREE.')) _w(...a); };
 console.error = (...a) => { if (!String(a[0]).startsWith('THREE.')) _e(...a); };
 
 let now = 1000, frameCount = 0;
-function runFrames(n) {
+function runFrames(n, demo = false) {
   for (let f = 0; f < n; f++) {
     now += 100; frameCount++;
     const cb = rafCb; rafCb = null;
     if (!cb) throw new Error('loop stopped');
     cb(now);
-    if (G.moment.active() === 'ask') G.resolveOffer(false);
+    if (demo) G.playDemoMoment(now);
+    else if (G.moment.active() === 'ask') G.resolveOffer(false);
   }
 }
 const runTo = (min, cap = 1400) => { let g = 0; while (G.phase === 'trading' && G.stats().dayMin < min && g++ < cap) runFrames(1); };
@@ -119,14 +120,27 @@ const clickBtn = label => {
   return true;
 };
 const momentVisible = () => momentEl() && momentEl().hidden === false;
+function skipCup(d) {
+  if (G.moment.active() !== 'cup' || !clickBtn('Skip the cupping') || momentVisible()) fails.push(`day ${d} cupping not offered and skipped at open`);
+}
 
-// boot → day-1 planning → trading, moments + pace enabled
+// the mug shelf is fed the count of regulars who actually came back — record
+// every commit-time call to the real world surface
+const mugCalls = [];
+{
+  const orig = G.world.setRegularMugs;
+  G.world.setRegularMugs = n => { mugCalls.push(n); return typeof orig === 'function' ? orig.call(G.world, n) : undefined; };
+}
+
+// boot → day-1 planning → trading, moments + pace + cupping enabled
 registry.get('open').click();
 await new Promise(r => setTimeout(r, 10));
-G.testState({ moments: true, pace: true, openingGuidance: false });
+G.testState({ moments: true, cupping: true, pace: true, openingGuidance: false });
 if (!G.stageDayPlan({ hedge: 'hold' })) fails.push('day-1 staging rejected');
 if (!G.commitDayPlan().ok) fails.push('day-1 commit failed');
 if (G.phase !== 'trading') fails.push(`expected trading, got ${G.phase}`);
+if (G.moment.done().includes('cup:1')) fails.push('day 1 offered cupping');
+if (mugCalls.at(-1) !== 0) fails.push(`day-1 mug shelf read ${mugCalls.at(-1)}, expected 0 before anyone returned`);
 
 // ---- pace: quiet dawn runs faster than the clock --------------------------
 // moments off for the measurement so a card can't gate the quiet window;
@@ -166,7 +180,17 @@ if (G.phase !== 'trading') fails.push(`expected trading, got ${G.phase}`);
       else {
         const opAfter = r ? r.op : null;
         if (opBefore == null || !near(opAfter, Math.min(1, opBefore + 0.06))) fails.push(`Say hello op delta wrong: ${opBefore} -> ${opAfter}`);
-        if (momentVisible()) fails.push('moment did not hide after Say hello');
+        // the reply lands inside the card and the card holds for a Got it
+        if (!momentVisible()) fails.push('moment hid before the reply was read');
+        else {
+          const said = momentBody();
+          if (!/“/.test(said)) fails.push(`no spoken line in the card: "${said}"`);
+          const btns = momentButtons();
+          if (!(btns.length === 1 && btns[0].textContent === 'Got it'))
+            fails.push(`expected a single Got it after the reply, got ${btns.map(b => b.textContent).join('|')}`);
+          clickBtn('Got it');
+          if (momentVisible()) fails.push('moment did not hide after the ack');
+        }
         if (G.paused) fails.push('moment action paused the clock');
       }
       // once per day: a second present regular must not re-fire it
@@ -206,8 +230,36 @@ for (let d = 2; d <= 2; d++) {
   G.testState({ baristaCondition: 0.3 });
   if (G.stats().staffCondition !== 0.3) fails.push(`condition lever failed: ${G.stats().staffCondition}`);
   G.stageDayPlan({ hedge: 'hold' });
-  if (!G.stageCellar({ lot: 'cerrado', topup: 'restock' })) fails.push('day-2 cellar staging rejected');
+  if (!G.stageCellar({ lot: 'cerrado', topup: 'restock', roast: 'clear' })) fails.push('day-2 cellar staging rejected');
   if (!G.commitDayPlan().ok) fails.push('day-2 commit failed');
+  if (mugCalls.at(-1) !== 0) fails.push(`day-2 mug shelf read ${mugCalls.at(-1)}, expected 0 — nobody has two served days yet`);
+  // the cupping: card is up before the first tick, names the committed lot,
+  // and the tasting note is on the card so the choice is informed
+  if (G.moment.active() !== 'cup') fails.push(`cupping card not up after commit (active ${G.moment.active()}, pending ${JSON.stringify(G.moment.pending())})`);
+  else {
+    const txt = momentBody();
+    if (!/You cup the Brazil Cerrado before the door opens/.test(txt)) fails.push(`cup card copy wrong: "${txt}"`);
+    if (!/flat cup/.test(txt)) fails.push(`cup card missing the tasting note: "${txt}"`);
+    const labels = momentButtons().map(x => x.textContent);
+    for (const l of ['“flat or bitter”', '“sweet and balanced”', '“bright and light”', 'Skip the cupping'])
+      if (!labels.includes(l)) fails.push(`cup card missing the ${l} button (${labels.join('|')})`);
+    if (!clickBtn('“flat or bitter”')) fails.push(`no flat sip on the cup card (${labels.join('|')})`);
+    else {
+      // the read answers inside the card and holds for one Got it
+      if (!momentVisible()) fails.push('cup card hid before the answer was read');
+      if (momentBody() === txt) fails.push('no answer to the cupping');
+      const btns = momentButtons();
+      if (!(btns.length === 1 && btns[0].textContent === 'Got it')) fails.push('expected a single Got it after the reading');
+      clickBtn('Got it');
+      if (momentVisible()) fails.push('cup card did not hide after the ack');
+    }
+  }
+  runFrames(2);   // a tick lands patrons.cupQuality — the read must reach the pour
+  {
+    // cerrado at roast null: roastQuality 0.9 × age-1 1.0 × right-read 1.05
+    const q = G.patrons.cupQuality;
+    if (!near(q, 0.9 * 1.05)) fails.push(`the right reading did not reach the pour: cupQuality ${q} != ${0.9 * 1.05}`);
+  }
   if (G.reg.regulars[0].absence !== 'away') fails.push(`Mara should be away day 2, got ${G.reg.regulars[0].absence}`);
   // Ruth needs a call: fading under a third, worked today → one non-modal
   // card in the 12:00–15:00 window, before the crisis window. Beat to notice
@@ -229,6 +281,12 @@ for (let d = 2; d <= 2; d++) {
   }
   runTo(1261, 2400);
 }
+// the receipt must quote how the cup was read
+{
+  const rc = G.lastDayReceipt;
+  if (!rc || !(rc.lessons || []).some(l => /called the Brazil Cerrado correctly — flat or bitter/.test(l)))
+    fails.push(`day-2 receipt missing the cup reading (${JSON.stringify(rc && rc.lessons)})`);
+}
 
 if (!G.continueFromReview()) fails.push('day-3 continue rejected');
 if (G.reg.regulars[0].absence !== 'returning') fails.push(`Mara should be returning day 3, got ${G.reg.regulars[0].absence}`);
@@ -239,6 +297,17 @@ if (G.reg.regulars[0].absence !== 'returning') fails.push(`Mara should be return
   G.stageDayPlan({ hedge: 'hold' });
   G.stageCellar({ lot: 'cerrado', topup: 'restock' });
   if (!G.commitDayPlan().ok) fails.push('day-3 commit failed');
+  // the shelf counts real return visits, not the raw visit counter
+  {
+    const want = G.reg.regulars.filter(r => [1, 2].every(d => r.events.some(e => e.day === d && e.outcome === 'served'))).length;
+    if (mugCalls.at(-1) !== want) fails.push(`day-3 mug shelf read ${mugCalls.at(-1)}, expected ${want}`);
+  }
+  // skip the cupping — yesterday's bonus must not carry
+  skipCup(3);
+  runFrames(2);
+  // Cerrado unprogrammed, day-3 age 2: 0.9 × 0.85, no voice bonus
+  if (!near(G.patrons.cupQuality, 0.9 * 0.85))
+    fails.push(`the cupping bonus carried into day 3 (cupQuality ${G.patrons.cupQuality} != ${0.9 * 0.85})`);
   const coachEl = registry.get('coach');
   coachEl.hidden = false;   // hold the corner — moments queue instead of showing
   const pending = () => G.moment.pending();
@@ -352,8 +421,10 @@ if (G.phase !== 'review') fails.push(`day 3 did not close, phase ${G.phase}`);
 {
   if (!G.continueFromReview()) fails.push('day-4 continue rejected');
   G.stageDayPlan({ hedge: 'hold' });
-  G.stageCellar({ lot: 'cerrado', topup: 'restock' });
+  G.stageCellar({ lot: 'cerrado', topup: 'restock', roast: 'clear' });
   if (!G.commitDayPlan().ok) fails.push('day-4 commit failed');
+  // call the cupping wrong — the flattering read must cost the pour
+  if (G.moment.active() !== 'cup' || !clickBtn('“bright and light”') || !clickBtn('Got it')) fails.push('day 4 wrong reading failed');
   G.testState({ baristaCondition: 1 });   // the ruth card must not steal the expiry check
   G.moment.block('ruth:4');
   G.moment.block('counter');              // expiry check targets the line card only
@@ -365,7 +436,10 @@ if (G.phase !== 'review') fails.push(`day 3 did not close, phase ${G.phase}`);
     const shownMin = G.stats().dayMin;
     let g = 0;
     while (G.phase === 'trading' && G.stats().dayMin - shownMin < 46 && g++ < 300) runFrames(1);
-    if (momentVisible()) fails.push('moment did not auto-hide after 45 game-minutes');
+    if (G.moment.active() === 'line') fails.push('line moment did not auto-hide after 45 game-minutes');
+    // unprogrammed Cerrado at age 3, wrong read: 0.9 × 0.6 × (1 − 0.025)
+    if (!near(G.patrons.cupQuality, 0.9 * 0.6 * 0.975))
+      fails.push(`the wrong reading did not reach the pour: cupQuality ${G.patrons.cupQuality} != ${0.9 * 0.6 * 0.975}`);
   }
   G.patrons.staffMul = 1;
   runTo(1261, 2400);
@@ -378,6 +452,16 @@ if (G.phase !== 'review') fails.push(`day 3 did not close, phase ${G.phase}`);
   G.stageDayPlan({ hedge: 'hold' });
   G.stageCellar({ lot: 'cerrado', topup: 'restock' });
   if (!G.commitDayPlan().ok) fails.push('day-5 commit failed');
+  // the production demo handler holds its grace on the real cup card: a new
+  // card is untouched for 1500ms, then dismissed as a skip, not answered
+  if (G.moment.active() !== 'cup') fails.push(`day-5 cupping not offered at open (active ${G.moment.active()})`);
+  else {
+    G.playDemoMoment(now);
+    G.playDemoMoment(now + 1499);
+    if (G.moment.active() !== 'cup') fails.push('the demo skipped the cupping inside its 1500ms grace');
+    G.playDemoMoment(now + 1500);
+    if (G.moment.active()) fails.push(`the demo did not skip the cupping at the grace (active ${G.moment.active()})`);
+  }
   const coachEl = registry.get('coach');
   coachEl.hidden = false;   // hold the corner
   G.patrons.staffMul = 0.02;
@@ -394,6 +478,10 @@ if (G.phase !== 'review') fails.push(`day 3 did not close, phase ${G.phase}`);
       fails.push('an expired pending line moment still surfaced after 45 game-minutes');
   }
   G.patrons.staffMul = 1;
+  // run the rest of the day unattended through the real demo handler — every
+  // card that pops is resolved by production code, not the test's clicks
+  for (let i = 0; i < 3000 && G.phase === 'trading'; i++) runFrames(1, true);
+  if (G.phase !== 'review') fails.push(`unattended day never reached review, phase ${G.phase}`);
 }
 
 // ---- pace identity: same day, same seed, pace on vs off --------------------

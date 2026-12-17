@@ -234,3 +234,19 @@ export class Regulars {
     if (r) r.seen = false;
   }
 }
+
+// Return-visit read: who actually came back, off the saved event log — no new
+// state. `mugs` counts regulars served on 2+ distinct days through
+// `throughDay`; `top` is the longest streak ending at throughDay (2+ days,
+// still around — 'away' and 'lost' regulars don't carry a live streak).
+export function regularReturns(roster, throughDay) {
+  let mugs = 0, top = null;
+  for (const r of roster) {
+    const days = new Set((r.events || []).filter(e => e.outcome === 'served' && e.day > 0 && e.day <= throughDay).map(e => e.day));
+    if (days.size >= 2) mugs++;
+    let streak = 0;
+    while (days.has(throughDay - streak)) streak++;
+    if (streak >= 2 && r.absence !== 'lost' && r.absence !== 'away' && (!top || streak > top.streak)) top = { name: r.name, streak };
+  }
+  return { mugs, top };
+}

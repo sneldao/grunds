@@ -22,3 +22,19 @@ export function holdsClock(s) {
   if (phase !== 'trading' || paused || closed) return false;
   return !!modalOpen || !!cardVisible;
 }
+
+// Production-demo autoplay (?demo=1): resolve an open moment card the way a
+// player would — asks get accepted, everything else gets dismissed — but only
+// after the card has been on screen for the same 1.5s grace the modal clicks
+// get. A NEW card restarts the grace; no card clears the timer. No sim timing,
+// no rng: the caller's `now` is the frame clock.
+export function demoMoments(acceptAsk, dismiss) {
+  let current = null, since = 0;
+  return (now, card) => {
+    if (card !== current) { current = card; since = now; }
+    if (!card || now - since < 1500) return;
+    current = null;
+    if (card.type === 'ask') acceptAsk();
+    else dismiss(card);
+  };
+}

@@ -12,12 +12,14 @@ URL="${1:-https://grunds.trustfall.xyz}"
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
 
-code=$(curl -sS -L --max-time 25 -o "$TMP" -w '%{http_code}' "$URL/" 2>/dev/null)
-code=${code:-000}
+if ! code=$(curl -sS -L --max-time 25 -o "$TMP" -w '%{http_code}' "$URL/" 2>/dev/null); then
+  echo "FAIL  $URL/  request did not complete"
+  exit 1
+fi
 if [ "$code" != "200" ]; then
   echo "FAIL  $URL/  → HTTP $code"
   echo "      A 404 here usually means no production deployment is attached to the domain."
-  echo "      Promote a build, or point the domain at the Convex static hosting (npm run upload:site)."
+  echo "      Check the Vercel grunds-proxy production deployment and the domain it serves."
   exit 1
 fi
 

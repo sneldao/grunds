@@ -154,16 +154,22 @@ const TASTE_FLAT = {
   yirgacheffe: 'Ethiopia Yirgacheffe, unprogrammed. A flat cup, the florals barely there.',
   gesha: 'Panama Gesha, unprogrammed. A flat cup, the fruit barely there.',
 };
+// Shared classification for the cup: 'soft' is on the week's target, 'bright'
+// under it, 'flat' over it — and unprogrammed/stale/scorched all land flat.
+export function cupBand(lotId, level, ideal = null, { scorched = false, stale = false } = {}) {
+  if (stale || scorched || level == null) return 'flat';
+  const target = ideal ?? ROAST_IDEAL[lotId] ?? 3;
+  const lv = Math.min(5, Math.max(1, Math.round(level)));
+  return lv < target ? 'bright' : lv === target ? 'soft' : 'flat';
+}
 export function tasteLine(lotId, level, ideal = null, { scorched = false, stale = false } = {}) {
   const name = LOT_CATALOG[lotId]?.name;
   if (!name) return '';
   if (stale) return `${name} tastes of the sack, not the roast. These beans are tired.`;
   if (scorched) return `${name} smells sharp and ashy. The drum ran away.`;
   if (level === null || level === undefined) return TASTE_FLAT[lotId] || `${name}, unprogrammed. A flat cup.`;
-  const target = ideal ?? ROAST_IDEAL[lotId] ?? 3;
-  const lv = Math.min(5, Math.max(1, Math.round(level)));
-  const d = lv - target;
-  const note = d === 0 ? TASTE_ON[lotId] : d < 0 ? TASTE_LIGHT[lotId] : TASTE_DARK[lotId];
+  const band = cupBand(lotId, level, ideal);
+  const note = band === 'soft' ? TASTE_ON[lotId] : band === 'bright' ? TASTE_LIGHT[lotId] : TASTE_DARK[lotId];
   return `${name}. ${note || 'A cup of coffee.'}`;
 }
 

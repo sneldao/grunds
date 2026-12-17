@@ -29,20 +29,21 @@ import { createImpact } from './impact.js';
 import { AudioEngine } from './audio.js';
 import { Exchange, seeded } from './exchange.js';
 import { salePrice, operatingCosts, hedgeTerms, quoteDayPlan, campaignVerdict, weekStanding, standingNudge, VERDICT_GATES } from './economy.js';
-import { Regulars } from './regulars.js';
+import { Regulars, regularReturns } from './regulars.js';
+import { ruthCloseLine, waveCall } from './dayStories.js';
 import { WalkinPool, womReturnees, dossierLines, stageFor, stageLabel, feeling, CANON_DRINKS, seedCityNames, seedCastNames, castName } from './identity.js';
 import { profileView, CAST_PROFILES } from './cast.js';
 import { planAttendance, incidentCost, ABSENCE_WORD, rivalCrossNotice } from './consequences.js';
 import { streetForDay, boardLine, neighborQueues, ORIGINS, originDef, validOrigin, originKey, originPull, houseRead, rivalTells, planTheatre, theatreAt, capitalForDay, capitalDrinks } from './street.js';
 import { anchorFrom, resolveSnapshot, loadCachedSnapshot, cacheSnapshot, fetchMarketSnapshot, FRED_KEY_KEY } from './marketSnapshot.js';
 import { fetchCityWeather, loadCachedWeather, cacheWeather, cacheFresh, resolveClimate } from './weatherSnapshot.js';
-import { holdsClock, isQuiet, QUIET_MUL } from './pace.js';
+import { holdsClock, isQuiet, QUIET_MUL, demoMoments } from './pace.js';
 import { rushSpeed } from './paceNotice.js';
 import { touchPrimary } from './gestures.js';
 import { saveWeek, loadWeek, clearWeek, resumeLabel } from './weekSave.js';
 import { planAsk, planIncidents } from './beats.js';
 import { portraitCanvas } from './portrait.js';
-import { LotsState, LOT_CATALOG, LOT_IDS, lotSpot, serveNudge, isStale, STALE_LINES, restockQty, ROAST_CLIMATE_LEAN, roastIdeal, roastQuality, cupQuality, tasteLine, tasteNote, tasteBubble, SCORCH_LINE, COMPOST_AFTER } from './lots.js';
+import { LotsState, LOT_CATALOG, LOT_IDS, lotSpot, serveNudge, isStale, STALE_LINES, restockQty, ROAST_CLIMATE_LEAN, roastIdeal, roastQuality, cupQuality, cupBand, tasteLine, tasteNote, tasteBubble, SCORCH_LINE, COMPOST_AFTER } from './lots.js';
 import { DRINKS, DRINK_IDS, basePrices, clampPrice, menuPrice, deliveryQty, waveMilkEstimate, ticketLevel, pastryPar, PASTRY, EMPTY_CASE_MOOD, starredDelivery } from './menu.js';
 import { Demand, DEMAND_ACTIONS, marketingReach, priceElasticity, strollShare } from './demand.js';
 import { COUNTERABLE, resolveShock, applyInventory, repToOpinion, shockKnobs, counterForMenu, shockOnDay, demandShockRead, dawnDemandMult } from './shocks.js';
@@ -581,15 +582,15 @@ const skipLicence = headless || demoMode || urlParams.has('skipLicence') || !wan
 // demoMode, click the same button a player would. 1.5s grace per modal so
 // the UI animates in. The first keypress the player lands flips autoplay
 // off (returns control).
-let _demoLastModal = '', _demoLastActionAt = 0, _demoDisabled = false, _demoPhotoFired = false, _demoAskAt = 0;
+let _demoLastModal = '', _demoLastActionAt = 0, _demoDisabled = false, _demoPhotoFired = false, _demoReceiptAt = 0;
+// An open moment card resolves itself after the same 1.5s grace — asks are
+// accepted, every other card is dismissed (a skipped cupping is no bonus).
+const playDemoMoment = demoMoments(() => resolveOffer(true), momentAct);
 function autoplayTick(now) {
   if (!demoMode || _demoDisabled || headless) return;
-  // an open ask card answers itself after the same grace — the demo accepts
-  if (momentActive && momentActive.type === 'ask') {
-    if (!_demoAskAt) _demoAskAt = now;
-    if (now - _demoAskAt >= 1500) { try { resolveOffer(true); } catch {} _demoAskAt = 0; }
-  } else _demoAskAt = 0;
   const top = (() => { try { return modals && modals.top && modals.top(); } catch { return null; } })();
+  playDemoMoment(now, top ? null : momentActive);
+  if (top !== 'receipt') _demoReceiptAt = 0;
   if (!top) { _demoLastModal = ''; return; }
   if (top === _demoLastModal && now - _demoLastActionAt < 1500) return;
   let btn = null;
@@ -599,6 +600,12 @@ function autoplayTick(now) {
   else if (top === 'paywall')   btn = $('pw-close');       // skip the upsell — demo is free
   else if (top === 'desk')      btn = $('desk-close');     // free player closes the desk
   else if (top === 'licence')   btn = $('lic-sign');       // sign with defaults — Sam, THE CORNER CUP
+  else if (top === 'receipt' && phase === 'review' && !campaignDone) {
+    // a normal end-of-day receipt advances after its own grace — the final
+    // verdict (campaignDone) stays up for the player.
+    if (!_demoReceiptAt) _demoReceiptAt = now;
+    if (now - _demoReceiptAt >= 1500) btn = $('review-continue');
+  }
   if (btn && !btn.disabled && typeof btn.click === 'function') {
     try { btn.click(); } catch {}
     _demoLastModal = top;
@@ -723,7 +730,7 @@ let nudgedQueue = false, nudgedBalk = false, nudgedPrice = false, nudgedStanding
 
 let eveningCallShown = false, eveningFast = false, rushFast = false;
 let _pfRushCam = false;                        // camera-grammar one-shots
-let paceTest = false, momentsTest = false;
+let paceTest = false, momentsTest = false, cuppingTest = false;
 let momentPending = [], momentActive = null;
 const momentDone = new Set(), momentSeen = new Set();
 let offerResolved = false;   // the 11:00 ask has been answered — skip may jump to 14:00
@@ -1612,35 +1619,26 @@ function beats() {
 }
 
 // The same three sentences every night is what killed the pull into day
-// three: the numbers moved, the words didn't. `rot` walks the phrasings so
-// consecutive evenings never read alike, and `tomorrow` now says something
-// about THIS wave instead of repeating the tutorial's advice back at you.
+// three: the numbers moved, the words didn't. The levered phrasings live in
+// dayStories.waveCall (day-rotated), and `tomorrow` says something about THIS
+// wave instead of repeating the tutorial's advice back at you.
 function waveRead() {
   const waveN = waveServed + waveBalked;
   const ratio = waveN ? waveBalked / waveN : 0;
   const lever = prebatched ? 'prep' : repriced ? 'deal' : null;
-  const rot = (n) => (day + n) % 3;
   const dryAt = waveStockoutAt
     ? `${Math.floor(waveStockoutAt / 60)}:${String(waveStockoutAt % 60).padStart(2, '0')}`
     : null;
   const left = Math.max(0, ctx.batchUnits | 0);
-  const held = ratio <= 0.06, close = ratio <= 0.15;
-  const pick = (a) => a[rot(0)];
   const sub = !lever
     ? (!waveBalked
       ? 'The wave passed quietly.'
       : ratio <= 0.06
-        ? 'The raw bar held — nobody staged, nobody needed it.'
+        ? 'The raw bar held most of the queue.'
         : ratio <= 0.15
           ? 'The wave cost a few — a batch would have kept them.'
           : 'No pre-batch — the wave ate you.')
-    : lever === 'deal'
-      ? (held ? pick(['You held the line.', 'The deal bought the queue its patience.', 'Cheap cups, and nobody walked.'])
-        : close ? pick(['The call paid off.', 'The deal did most of the work.', 'A few drifted — the price held the rest.'])
-          : pick(['Tough wave — the deal bought patience, not speed.', 'The price wasn\'t the problem; the bar was.', 'The deal was the wrong lever today.']))
-      : (held ? pick(['You held the line.', 'The batch took the wave and didn\'t blink.', 'Nobody left the queue.'])
-        : close ? pick(['The call paid off.', 'The batch earned its keep.', 'Nearly — the batch carried most of them.'])
-          : pick(['Tough wave — top up earlier tomorrow.', 'The batch ran out and the line noticed.', 'The bar couldn\'t keep up with the batch.']));
+    : waveCall({ day, lever, ratio, waveBalked, waveStockoutAt });
   const why = lever === 'prep'
     ? `${waveBatchServed} batch cups poured${waveStockoutAt ? ` · the batch ran dry around ${dryAt}` : ` · ${left} left on the bar`}`
     : lever === 'deal'
@@ -1957,7 +1955,7 @@ function closeDay() {
   const total = served + servedRetail + balked;
   const ratio = total ? balked / total : 0;
   let verdict, mood;
-  if (balked <= 2 && served > 0) { verdict = 'Not one cup lost. The street is yours.'; mood = 'triumph'; }
+  if (balked === 0 && served > 0) { verdict = 'Not one cup lost. The street is yours.'; mood = 'triumph'; }
   else if (ratio < 0.05) { verdict = 'A good day on the floor.'; mood = 'good'; }
   else if (ratio < 0.12) { verdict = 'Held the line when it mattered.'; mood = 'held'; }
   else if (ratio < 0.2) { verdict = 'You fed the chain across the road.'; mood = 'rough'; }
@@ -2041,7 +2039,7 @@ function closeDay() {
     if (cup) lessons.push(cup);
   }
   { const cv = cupVoiceLine(); if (cv) lessons.push(cv); }
-  { const rl = ruthCloseLine(); if (rl) lessons.push(rl); }
+  { const rl = ruthCloseLine({ robotShift, ruthWasHome, hiredApprentice, crisis: baristaCrisis, stance: patrons.ruthStance }); if (rl) lessons.push(rl); }
   if (menuNeedsLine && !toolsIntroducedToday.includes('menu')) lessons.push(menuServedLine());
   // Board cause-and-effect: name the turnaway drink so gutting the menu reads
   // as a decision with a consequence, not a silent slowdown.
@@ -2189,12 +2187,7 @@ function closeDay() {
 // yesterday's hedge vs the board move, settled tabs, ignored rumours, the
 // house roast pour, and the most-visited regular. Loyal = 2+ covers taken.
 function buildIdrisMemory(snap) {
-  let top = null;
-  try {
-    for (const r of regulars.regulars) {
-      if (!top || r.visits > top.visits) top = r;
-    }
-  } catch {}
+  const { top } = regularReturns(regulars.regulars, snap.mode === 'planning' ? snap.day - 1 : snap.day);
   const houseEntry = lotState.entry(lotState.house);
   return {
     contractsTaken, settledCount, ignoredAdvice,
@@ -2212,7 +2205,7 @@ function buildIdrisMemory(snap) {
         scorched: !!(houseEntry && houseEntry.scorched),
       });
     })(),
-    topRegular: top && top.visits > 5 ? { name: top.name, visits: top.visits } : null,
+    topRegular: top,
   };
 }
 
@@ -2475,6 +2468,17 @@ function applyCommittedPlan(res) {
   applyDawnShock();
   try { modals.close('brief'); } catch {}
   applySeizureBoard();
+  // The cupping card: enqueued here — after applyLots, so it cups the roast
+  // the player committed, with its tasting note on the card.
+  if (d >= 2 && !softDay && (!headless || cuppingTest) && momentsOn()) {
+    const id = lotState.house, entry = lotState.entry(id);
+    momentEnqueue('cup', `cup:${d}`, {
+      lot: LOT_CATALOG[id]?.name || id,
+      band: cupBand(id, entry?.roast, lotRoastTarget(id), { scorched: entry?.scorched, stale: isStale(lotState.age(id, d)) }),
+      note: houseCupLine(),
+    });
+    momentPump();
+  }
   {
     const toolsNow = toolsToday || briefTools();
     for (const t of [toolsNow.newToday, ...(toolsNow.essentialNew || [])].filter(Boolean)) {
@@ -3746,16 +3750,12 @@ function entryRoastQuality(id) {
 const CUP_VOICE_GOOD = 0.05;
 const CUP_VOICE_BAD = -0.025;
 const CUP_SIPS = [
-  { key: 'flat', label: 'flat and woody' },
-  { key: 'soft', label: 'soft and sweet' },
-  { key: 'bright', label: 'bright — the apple comes through' },
+  { key: 'flat', label: 'flat or bitter' },
+  { key: 'soft', label: 'sweet and balanced' },
+  { key: 'bright', label: 'bright and light' },
 ];
 let cupVoice = null;
 let cupVoiceBonus = 0;
-function cupBand() {
-  const rq = entryRoastQuality(lotState.house);
-  return rq >= 0.68 ? 'bright' : rq >= 0.42 ? 'soft' : 'flat';
-}
 function cupVoiceLine() {
   if (!cupVoice) return null;
   const nm = LOT_CATALOG[lotState.house]?.name || lotState.house;
@@ -3769,27 +3769,22 @@ function chooseCupReading(m, key) {
   cupVoice = { key, label, read: right ? 'right' : 'wrong' };
   cupVoiceBonus = right ? CUP_VOICE_GOOD : CUP_VOICE_BAD;
   try { analytics.track('cup_reading', { day, key, right, band: m.band }); } catch {}
+  const solo = baristaHomeToday || onRobotHire() || apprenticeHiredToday;
   momentSpeak(m, right
-    ? 'Ruth sets the grind to match. “Then we pour it like that,” she says, and doesn’t look up.'
-    : 'Ruth doesn’t argue. She pulls the shot long, and the day tastes like your description rather than the bean.');
-}
-
-// Ruth's own account of the day. She is the cosiest thing in the build and she
-// used to get one line of state text.
-function ruthCloseLine() {
-  if (baristaHomeToday) return null;
-  if (baristaCrisis) return 'Ruth worked a shift she shouldn’t have. Give her a morning.';
-  if (patrons.ruthStance === 'craft') return 'Ruth — “I kept the pour steady all afternoon.” She says it like a warning.';
-  return 'Ruth cleared every table before the rush and still made the last drink by hand.';
+    ? (solo
+      ? 'Right. The bar pours it that way today.'
+      : 'Ruth sets the grind to match. “Then we pour it like that,” she says, and doesn’t look up.')
+    : (solo
+      ? 'Not quite. The day tastes like your description rather than the bean.'
+      : 'Ruth doesn’t argue. She pulls the shot long, and the day tastes like your description rather than the bean.'));
 }
 
 // The reason to come back tomorrow that isn't a number: a face and a streak.
 function tomorrowFace() {
-  if (day >= CAMPAIGN.days) return null;
-  const regs = (regulars.regulars || []).filter(r => r && (r.visits || 0) > 0 && r.absence !== 'lost');
-  if (!regs.length) return null;
-  const top = regs.slice().sort((a, b) => (b.visits || 0) - (a.visits || 0))[0];
-  return `tomorrow — ${castName(top.name)} is on ${(top.visits || 0) + 1} days straight. You’re the reason it’s a streak`;
+  if (softDay || day >= CAMPAIGN.days) return null;
+  const { top } = regularReturns(regulars.regulars, day);
+  if (!top) return null;
+  return `tomorrow — ${castName(top.name)} is on ${top.streak} days straight. You’re the reason it’s a streak`;
 }
 
 function currentCupQuality() {
@@ -5360,14 +5355,10 @@ function startTradingDay(d) {
   else if (apprenticeHiredToday) patrons.staffMul = (CAMPAIGN.staff?.apprenticeStaffMul || 1.05) * perkStaffMul;
   syncBarStaff();
   // The cupping: from day 2, before the door opens. Reset first so a bad read
-  // never carries into the next morning.
+  // never carries into the next morning. The card itself enqueues at the end
+  // of applyCommittedPlan — after applyLots, so it cups the committed roast.
   cupVoice = null; cupVoiceBonus = 0;
-  if (d >= 2 && !softDay && !momentsTest)
-    momentEnqueue('cup', `cup:${d}`, {
-      lot: LOT_CATALOG[lotState.house]?.name || lotState.house,
-      band: cupBand(),
-    });
-  try { world.setRegularMugs?.((regulars.regulars || []).filter(r => r && (r.visits || 0) > 0).length); } catch {}
+  try { world.setRegularMugs?.(regularReturns(regulars.regulars, d - 1).mugs); } catch {}
   const ev = exchange.openDay(intelBias);    // drift first, then roll the market + the event
   // Phase 2 — wire → shelf: schedule this event's lot moves, land what's due.
   // The Brief (pre-roll) stages from yesterday's cellar; landed moves toast
@@ -6280,8 +6271,9 @@ function showIncident(idx) {
 }
 
 // The ask rides the moment card: kicker, the character's own words, one
-// honest line about what happens, two buttons. The floor keeps moving —
-// an unanswered card walks away as a decline when its time runs out.
+// honest line about what happens, two buttons. The clock holds while the
+// card is up; an unanswered card walks away as a decline when its time runs
+// out once it has been shown.
 function presentBeat(o, incident, key) {
   const kicker = (o.kicker || castName(o.who).toUpperCase()) + ' · ' + (o.place || 'at the counter');
   momentEnqueue('ask', key, { o, incident: !!incident, kicker, ttl: incident ? 45 : 60 });
@@ -7679,12 +7671,18 @@ function castReplyLine(name, { returning = false } = {}) {
   const cold = r && r.op != null && r.op < -0.2 ? ' Said to the till rather than to you.' : '';
   return (returning ? `“${line}” — and then, because it's you: “Same again.”` : `“${line}”`) + cold;
 }
-// A greeting closes the card, but the line has to land where the player is
-// looking. The world bubble alone was missable — a playtest ran two days and
-// never heard a patron speak.
+// A greeting keeps the card open, but the line lands where the player is
+// looking: appended into the card itself, acknowledged with a single Got it.
 function momentSpeak(m, line) {
-  if (line) { try { fx.toast(line, 'good'); } catch {} }
-  momentAct(m);
+  if (!line) return momentAct(m);
+  const body = $('moment-body'), row = $('moment-actions');
+  const reply = document.createElement('p');
+  reply.className = 'moment-said'; reply.textContent = line;
+  body.appendChild(reply);
+  clearEl(row);
+  const ack = momentBtn('Got it', () => momentAct(m));
+  row.appendChild(ack);
+  ack.focus();
 }
 function momentAct(m) {
   try { analytics.track('moment_action', { type: m.type, day, dayMin }); } catch {}
@@ -7720,6 +7718,11 @@ function momentShow(m) {
   } else if (m.type === 'cup') {
     b.textContent = `You cup the ${m.lot} before the door opens.`;
     body.append(b, ' Three sips. Say what it is, not what you want it to be.');
+    if (m.note) {
+      const n = document.createElement('p');
+      n.className = 'moment-said'; n.textContent = m.note;
+      body.appendChild(n);
+    }
     for (const sip of CUP_SIPS)
       row.appendChild(momentBtn(`“${sip.label}”`, () => chooseCupReading(m, sip.key)));
     row.appendChild(momentBtn('Skip the cupping', () => momentAct(m)));
@@ -7949,19 +7952,24 @@ function loop(now) {
   if (started && !clockHeld && !closed && !paused && !tutorialActive && schedule && phase === 'trading') {
     acc += dt * 1000 * impact.dtScale(nowSec);
     const msPerMin = 300 / (effSpeed / 60);
-    while (acc > msPerMin && phase === 'trading' && !paused && !closed && impact.dtScale(nowSec) > 0) {
+    // A card or modal that opens mid-loop stops the ticks the same frame, so
+    // the decision is never half-spent before the player reads it. Headless
+    // keeps the old guards — its fixtures drive through cards on purpose.
+    const canTick = () => phase === 'trading' && !paused && !closed && (headless || (!momentActive && !modals.top()));
+    while (acc > msPerMin && canTick() && impact.dtScale(nowSec) > 0) {
       acc -= msPerMin;
       tick();
     }
+    if (!canTick()) acc = 0;   // newly blocked: don't bank ticks against a fresh card
     // After the evening call the rest of the day resolves in a short burst
     // instead of another stretch of watching.
     if (eveningFast && impact.dtScale(nowSec) > 0) {
       let burst = 10;
-      while (burst-- && phase === 'trading' && !paused && !closed) tick();
+      while (burst-- && canTick()) tick();
     }
     if (rushFast && impact.dtScale(nowSec) > 0) {
       let burst = 12;
-      while (burst-- && phase === 'trading' && !paused && !closed && dayMin < 840) tick();
+      while (burst-- && canTick() && dayMin < 840) tick();
       if (dayMin >= 840) rushFast = false;
     }
   }
@@ -8180,13 +8188,17 @@ function loop(now) {
     }) : null;
   },
   get paused() { return paused; },
-  ...(headless ? { testState: ({ baristaCondition: c, openingGuidance: og, curriculum: cu, curriculumIntroduced: ci, pace: pc, moments: mo, softOpening: so, tutorial: tu, quietCarry: qc, loanCash: lc, closeTill: ct } = {}) => {
+  ...(headless ? {
+    playDemoMoment: now => playDemoMoment(now, momentActive),
+    testState: ({ baristaCondition: c, openingGuidance: og, curriculum: cu, curriculumIntroduced: ci, pace: pc, moments: mo, cupping: cp, softOpening: so, tutorial: tu, quietCarry: qc, loanCash: lc, closeTill: ct, priorPour: pp } = {}) => {
     if (typeof c === 'number') baristaCondition = c;
+    if (Number.isFinite(pp)) lastPour = pp;
     if (typeof qc === 'number') quietCarry = qc;
     if (tu !== undefined) wantTutorial = !!tu;
     if (so !== undefined) { softTest = so === null ? null : !!so; if (phase === 'planning' && day === 1 && !softWeekDone) { softDay = softTest !== null ? softTest : wantsSoftDay(); patrons.markSeenOnly = softDay ? SOFT_CAST : null; if (softDay && !softRng) softRng = seeded(seedNow() + 101); } }
     if (pc !== undefined) paceTest = !!pc;
     if (mo !== undefined) momentsTest = !!mo;
+    if (cp !== undefined) cuppingTest = !!cp;
     if (og !== undefined) { guidedOpening = !!og; firstPrepChosen = !(og && day === 1); }
     if (cu !== undefined) {
       curriculumUnlockAll = !cu;

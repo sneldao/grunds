@@ -70,24 +70,32 @@ const idris = {
   lastHedge: 'hold', boardMoved: 0.02, houseLot: 'Colombia Huila', houseRoast: 3, houseAge: 1, topRegular: null,
 };
 
-test('a frost he already scolded you for is written in the past, not the future', () => {
-  const L = composeLetter({ ...base, idris: { ...idris, ignoredAdvice: 1 } });
-  assert.ok(!/cold front building/i.test(L.body), 'the letter cannot still call the frost "building"');
-  assert.ok(/cold front I flagged did build/i.test(L.body), 'the past tense version must stand in its place');
+test('the actual rumour is printed, scolding or not', () => {
+  const L = composeLetter({ ...base, event: { ...base.event, id: 'rumour_frost' }, idris: { ...idris, ignoredAdvice: 1 } });
+  assert.ok(/cold front building/i.test(L.body), 'the review prints the real event line');
+  assert.ok(!/rode naked/.test(L.body), 'the live rumour is not scolded');
 });
 
-test('without the memory the forecast stays a forecast', () => {
-  const L = composeLetter({ ...base, idris: { ...idris, ignoredAdvice: 0 } });
-  assert.ok(/cold front building/i.test(L.body));
-  assert.ok(!/did build/i.test(L.body));
+test('the frost memory reads on other days as memory, not certainty', () => {
+  const ev = { id: 'harvest_row', tier: 'calm', head: 'QUIET BELT', line: 'quiet' };
+  const L = composeLetter({ ...base, event: ev, idris: { ...idris, ignoredAdvice: 1 } });
+  assert.ok(/whispered about weather before/.test(L.body), 'the scolding survives off-rumour days');
+  assert.ok(!/did build/.test(L.body), 'it cannot confirm a frost it never saw');
 });
 
-test('the rumour line stays quiet once the advice line owns the frost', () => {
+test('the rumour line warns regardless of memory', () => {
   const ev = { id: 'rumour_frost', tier: 'warn', head: 'A RUMOUR', line: 'talk' };
   const seen = composeLetter({ ...base, mode: 'planning', event: ev, idris: { ...idris, ignoredAdvice: 0 } });
   const burned = composeLetter({ ...base, mode: 'planning', event: ev, idris: { ...idris, ignoredAdvice: 1 } });
   assert.ok(/hasn’t gone away/.test(seen.body), 'the first warning must be explicit');
-  assert.ok(!/hasn’t gone away/.test(burned.body), 'a second warning about the same frost repeats it');
+  assert.ok(/hasn’t gone away/.test(burned.body), 'a live rumour still warns after an ignored one');
+});
+
+test('a real event head is trusted as the previous close', () => {
+  const L = composeLetter({ ...base, mode: 'planning', event: { id: 'frost_minas', tier: 'cata', head: 'FROST IN MINAS', line: 'the frost line' } });
+  assert.ok(/Previous close: FROST IN MINAS/.test(L.body));
+  const rev = composeLetter({ ...base, event: { id: 'frost_minas', tier: 'cata', head: 'FROST IN MINAS', line: 'the frost line' } });
+  assert.ok(/the frost line/.test(rev.body), 'the review prints the real event line');
 });
 
 test('the sign-off answers to the day, instead of printing the same line every night', () => {
@@ -135,9 +143,7 @@ test('the sign and the awning are driven from main, not hardcoded', () => {
 
 test('"Say hello" lands the reply where the player is looking', () => {
   assert.ok(/momentSpeak\(m, castReplyLine\(m\.name/.test(main), 'the greeting must carry a line');
-  assert.ok(/function momentSpeak\(m, line\) \{\s*\n\s*if \(line\) \{ try \{ fx\.toast\(line, 'good'\); \} catch \{\} \}/.test(main),
-    'the line has to reach the toast rail — a world bubble alone was missable');
-  assert.ok(/momentAct\(m\);\s*\n\}/.test(main.split('function momentSpeak')[1]), 'and the card still closes');
+  assert.ok(/moment-said/.test(main), 'the line lands inside the card — a world bubble alone was missable');
   assert.ok(/const CAST_HELLO = \{/.test(main), 'each regular needs a voice');
 });
 

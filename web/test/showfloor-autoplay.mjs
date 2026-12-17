@@ -12,11 +12,11 @@
 //   3. autoplayTick is registered (called from the main loop)
 //   4. the modal→button map covers every modal that pauses the floor
 //   5. the keydown listener flips _demoDisabled off autoplay
-//   6. autoplayTick headless-mode pass: stubs the document and a 5-frame
-//      simulate, asserts each modal opens + resolves
+//   6. demoMoments (the real handler) resolves every card kind after the
+//      same 1.5s grace — asks accepted, everything else dismissed
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { demoMoments } from '../js/pace.js';
 
 const root = new URL('../', import.meta.url);
 const mainSrc = readFileSync(new URL('js/main.js', root), 'utf8');
@@ -48,11 +48,11 @@ for (const [modal, expr] of Object.entries(modalToButton)) {
   assert.ok(mainSrc.includes(expr), `autoplayTick must handle #${modal} via ${expr}`);
 }
 
-// ---- 3b. the ask card answers itself after the grace -------------------
-assert.ok(/momentActive && momentActive\.type === 'ask'/.test(mainSrc),
-  'autoplayTick must notice the live ask card');
-assert.ok(/_demoAskAt/.test(mainSrc) && /resolveOffer\(true\)/.test(mainSrc),
-  'autoplay accepts the ask after the same grace window');
+// ---- 3b. the moment card resolves itself after the grace -------------------
+assert.ok(/playDemoMoment\(now, top \? null : momentActive\)/.test(mainSrc),
+  'autoplayTick must hand the live card to demoMoments');
+assert.ok(/demoMoments\(\(\) => resolveOffer\(true\), momentAct\)/.test(mainSrc),
+  'the demo accepts asks and dismisses every other card');
 assert.ok(!/btn = \$\('offer-no'\)/.test(mainSrc), 'the old offer modal path is gone');
 
 // ---- 4. Photo + keypress disable ------------------------------------
@@ -61,80 +61,64 @@ assert.ok(/doPhoto\(\)/.test(mainSrc) && /dayMin\s*>=\s*1080/.test(mainSrc),
 assert.ok(/_demoDisabled\s*=\s*true/.test(mainSrc),
   'autoplay must listen for a keydown to disable itself');
 
-// ---- 5. Headless simulation: feed 5 frames through the tick ----------
-// Build a minimal harness so we can exercise autoplayTick in isolation.
-const makeEl = (id, disabled = false) => ({
-  id, textContent: '', disabled,
-  style: {},
-  classList: { values: new Set(), add(){}, remove(){}, contains(){return false;}, toggle(){} },
-  click() {
-    this.clickedAt = this.clickedAt || [];
-    this.clickedAt.push(Date.now());
-  },
-  appendChild() {}, setAttribute() {}, focus() {},
-  children: [], parentElement: null, isConnected: true,
-});
-const ids = ['brief-open', 'evening-hold', 'letter-close', 'pw-close', 'desk-close', 'lic-sign'];
-const elemRegistry = new Map(ids.map((i) => [i, makeEl(i)]));
-const $ = (id) => elemRegistry.get(id) || null;
-
-let modalStack = [];
-const modals = {
-  open(id) { modalStack.push(id); },
-  close(id) { modalStack = modalStack.filter((m) => m !== id); },
-  top() { return modalStack[modalStack.length - 1] || null; },
-};
-
-const fired = [];
-const headless = true;            // headless is defined as const at module top
-let phase = 'planning';
-let dayMin = 0;
-const fx = { toast(_msg) { fired.push(['toast', _msg]); } };
-const doPhotoFired = [];
-function doPhoto() { doPhotoFired.push(performance.now()); }
-
-// Re-define autoplayTick (mirroring main.js — both copies evolve together)
-let _demoLastModal = '', _demoLastActionAt = 0, _demoDisabled = false, _demoPhotoFired = false;
-function autoplayTick(now) {
-  if (_demoDisabled || headless) return;
-  const top = modals.top();
-  if (!top) { _demoLastModal = ''; return; }
-  if (top === _demoLastModal && now - _demoLastActionAt < 1500) return;
-  let btn = null;
-  if (top === 'brief') btn = $('brief-open');
-  else if (top === 'evening') btn = $('evening-hold');
-  else if (top === 'letter') btn = $('letter-close');
-  else if (top === 'paywall') btn = $('pw-close');
-  else if (top === 'desk') btn = $('desk-close');
-  else if (top === 'licence') btn = $('lic-sign');
-  if (btn && !btn.disabled) {
-    try { btn.click(); } catch {}
-    _demoLastModal = top;
-    _demoLastActionAt = now;
+// ---- 5. demoMoments: the real handler, exercised over a frame clock -------
+{
+  const accepted = [], dismissed = [];
+  const play = demoMoments(() => accepted.push('ask'), (card) => dismissed.push(card.type));
+  let now = 0;
+  // every card kind the floor throws: only the ask is accepted, and only
+  // after the grace — skipping the cupping is the demo's job, not a bonus
+  for (const type of ['ask', 'plan', 'returning', 'counter', 'line', 'sam', 'ruth', 'cup']) {
+    const card = { type };
+    const before = accepted.length + dismissed.length;
+    play(now, card);          // first sight — the grace starts
+    play(now + 1499, card);   // inside the grace — nothing yet
+    assert.equal(accepted.length + dismissed.length, before,
+      `${type} resolved inside the 1500ms grace`);
+    play(now + 1500, card);   // at the grace — resolves exactly once
+    now += 5000;
   }
-  if (!_demoPhotoFired && dayMin >= 1080 && dayMin < 1110 && phase === 'trading') {
-    _demoPhotoFired = true;
-    try { doPhoto(); } catch {}
+  assert.deepEqual(accepted, ['ask'], 'only the ask is accepted');
+  assert.deepEqual(dismissed, ['plan', 'returning', 'counter', 'line', 'sam', 'ruth', 'cup'],
+    'every other card is dismissed, not answered');
+
+  // an overlapping new card restarts the grace — the second card does not
+  // inherit the first card's clock
+  {
+    const res = [];
+    const p = demoMoments(() => res.push('ask'), (c) => res.push(c.type));
+    const card = { type: 'cup', n: 2 };
+    p(0, { type: 'cup' });
+    p(1400, card);   // a new card lands inside the grace
+    p(2899, card);
+    assert.equal(res.length, 0, 'a new card restarts the grace');
+    p(2900, card);
+    assert.deepEqual(res, ['cup']);
+  }
+
+  // a modal on top passes null — the card's grace resets rather than firing
+  // blind underneath it
+  {
+    const res = [];
+    const p = demoMoments(() => res.push('ask'), (c) => res.push(c.type));
+    const card = { type: 'line' };
+    p(0, card);
+    p(1000, null);   // a modal covers the floor
+    p(2000, card);   // card again — fresh grace, not 2s spent
+    p(3499, card);
+    assert.equal(res.length, 0, 'a covered card does not resolve');
+    p(3500, card);
+    assert.deepEqual(res, ['line']);
   }
 }
 
-// Headless mode is constant — autoplay must NOT fire when headless is true
-modals.open('brief');
-autoplayTick(performance.now());
-assert.equal($('brief-open').clickedAt, undefined, 'headless blocks autoplayTick — no clicks should fire');
-
-// Now pretend we're in a real browser (headless=false) — flip the closure
-// by patching _demoDisabled off in a simpler way
-_demoDisabled = false;
-// Headless sim without the const: we re-test with headless-flag-bypass
-const headlessFlag = true;        // mirror module const
-autoplayTick.bypass_headless = headlessFlag;
-const _orig = autoplayTick;
-// (the actual headless block lives in main.js, not in this mirror — covered by source check above)
+// ---- 6. keydown listener flips _demoDisabled -----------------------------
+assert.ok(/window\.addEventListener\('keydown'/.test(mainSrc) && /_demoDisabled = true/.test(mainSrc),
+  'autoplay must listen for a keydown to disable itself');
 
 console.log(JSON.stringify({
   passed: true,
-  tests: 5 + Object.keys(modalToButton).length,
+  tests: 6 + Object.keys(modalToButton).length,
   modalsCovered: Object.keys(modalToButton),
 }));
 
