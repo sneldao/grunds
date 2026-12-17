@@ -754,7 +754,7 @@ let pastryMissWalks = 0;  // empty case, the one-in-four who left
 let pastryMissNoted = false;
 let lastRetail = 0; // yesterday's register, sizes tomorrow's case
 let softDay = false, softWeekDone = false, coachedOpening = false, softTest = null, softRng = null;
-const SOFT_MUL = 0.005, SOFT_CAST = new Set(['Mara', 'Pip', 'Olu']), SOFT_EARLY = new Set(['Mara', 'Olu']);
+const SOFT_MUL = 0.06, SOFT_CAST = new Set(['Mara', 'Pip', 'Olu']), SOFT_EARLY = new Set(['Mara', 'Olu']);
 const wantsSoftDay = () => wantTutorial && !TOOL_IDS.every(t => introducedSet().has(t));
 let activeBeat = null, cashOnly = 0, cashOnlyToast = false, contractFeeExtra = 0, solicitorAt = 0;
 let snubs = {};   // declined asks are remembered — the regular carries it tomorrow
@@ -1084,7 +1084,7 @@ function tick() {
           + (firstSpawn ? returnBonus : 0);
       }
       firstSpawn = false;
-      for (let i = 0; i < n; i++) patrons.spawn(s.c, s.z, speed > 60);
+      for (let i = 0; i < n; i++) patrons.spawn(s.c, s.z, speed > 60 || !!s.classBreak, false, !!s.classBreak);
     }
   }
   if (softDay) {
@@ -4817,6 +4817,9 @@ function renderHireLine() {
   bot.textContent = 'lease the robot.';
   bot.onclick = () => stageWeekHire(HIRE_ROBOT);
   obj.append(ruth, or, bot);
+  const terms = document.createElement('div');
+  terms.textContent = `Robot: ${fmt(CAMPAIGN.staff.robotDayRate, 0)}/day, two heads at five in line. Fewer tips and return visits. One ${fmt(CAMPAIGN.staff.maintenanceCallout, 0)} service day on a single head.`;
+  obj.appendChild(terms);
 }
 
 function stageWeekHire(which) {
@@ -4933,9 +4936,11 @@ function applySavedWeek(save) {
   if (save.standName) standName = save.standName;
   if (save.standName) applyStandLook();
   if (save.playerRole) playerRole = save.playerRole;
-  if (save.perkBg) perkBg = save.perkBg;
+  if (save.perkBg) {
+    perkBg = save.perkBg;
+    try { applyPerk(); } catch {}
+  }
   houseOrigin = validOrigin(save.houseOrigin); exchange.origin = originKey(houseOrigin);
-  try { applyPerk(); } catch {}
   if (save.seed != null) SEED_OVERRIDE = save.seed;
   // Pillar 3 — restore the exact anchor the week started under (display +
   // contract). Direct assign, never setAnchor: the save's beanIndex is
@@ -5194,7 +5199,7 @@ function prepareDay(d) {
   firstServed = firstWalked = firstServedToast = firstWalkedToast = 0;
   demand.staged.sample = false; demand.staged.sponsor = false;
   dayMods = modifiersForDay(d);
-  dayWaves = wavesForDay(schedule.waves, d);
+  dayWaves = wavesForDay(schedule.waves, d, { practice: softDay });
   // Phase 3 — milk sized after the sheet lands: day 1 has no history, so
   // size from today's waves; later days adapt from yesterday's milky pour.
   // Skill + live menu wire in here too (post-waves, pre-trading). Staged menu
@@ -5339,11 +5344,13 @@ function startTradingDay(d) {
   tapePrev = exchange.history.length ? exchange.history[exchange.history.length - 1].index : 1.0;
   // Ruth's pace at dawn — exhausted legs move slower until she's rested or sent home
   patrons.staffMul = (baristaCondition < 0.35 ? 0.8 : 1) * perkStaffMul; patrons.balkMul = 1;
+  patrons.parallelBar = false;
   if (onRobotHire()) {
     const maint = isMaintenanceMorning(seedNow(), d);
     maintenanceBill = maint ? CAMPAIGN.staff.maintenanceCallout : 0;
     patrons.staffMul = robotPace(maint) * perkStaffMul;
     patrons.balkMul = CAMPAIGN.staff.robotBalkMul;
+    patrons.parallelBar = !maint;
   } else if (baristaHomeToday) patrons.staffMul = 0.7;
   else if (apprenticeHiredToday) patrons.staffMul = (CAMPAIGN.staff?.apprenticeStaffMul || 1.05) * perkStaffMul;
   syncBarStaff();

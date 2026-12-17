@@ -259,7 +259,7 @@ const exchange = { matchaPrice: 4.80, day: 1, purchaseCup: () => ({ beanCost: 0,
   const patrons = read('web/js/patrons.js');
   const vitals = read('web/js/vitals.js');
   const html = read('web/index.html');
-  ok(main.includes('for (let i = 0; i < n; i++) patrons.spawn(s.c, s.z, speed > 60)'), 'waves still spawn one patron at a time');
+  ok(main.includes('for (let i = 0; i < n; i++) patrons.spawn(s.c, s.z, speed > 60 || !!s.classBreak, false, !!s.classBreak)'), 'waves still spawn one patron at a time');
   ok(main.includes('elasticity * reach'), 'the wave multiplier includes elasticity and reach');
   ok(patrons.includes('reach: this.reach ?? 1, cupQuality: this.cupQuality ?? 1'), 'the split reads reach and cup quality');
   ok(main.includes('milkBalks: milkBalked'), 'close passes milk balks apart from the queue');

@@ -13,40 +13,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import vm from 'node:vm';
-import ts from 'typescript';
+import { convexLoader } from './helpers/convex.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 // ---- load convex/district.ts with stubbed Convex modules --------------------
-const context = vm.createContext({ console, process });
-const vProxy = new Proxy(function () {}, { get: () => vProxy, apply: () => vProxy });
-const vMod = new vm.SyntheticModule(['v'], function () { this.setExport('v', vProxy); }, { context });
-const SERVER = ['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'httpAction'];
-const serverMod = new vm.SyntheticModule(SERVER, function () { for (const n of SERVER) this.setExport(n, (d) => d); }, { context });
-const ref = new Proxy({}, { get: (_t, m) => new Proxy({}, { get: (_t2, f) => ({ __ref: `${String(m)}.${String(f)}` }) }) });
-const apiMod = new vm.SyntheticModule(['api', 'internal'], function () { this.setExport('api', ref); this.setExport('internal', ref); }, { context });
-for (const m of [vMod, serverMod, apiMod]) { await m.link(() => { throw new Error('leaf'); }); await m.evaluate(); }
-
-const loaded = new Map();
-async function load(abs) {
-  if (loaded.has(abs)) return loaded.get(abs);
-  const { outputText } = ts.transpileModule(readFileSync(abs, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 }, fileName: abs,
-  });
-  const m = new vm.SourceTextModule(outputText, { identifier: abs, context });
-  loaded.set(abs, m);
-  await m.link((spec) => {
-    if (spec === 'convex/values') return vMod;
-    if (/_generated\/server$/.test(spec)) return serverMod;
-    if (/_generated\/api$/.test(spec)) return apiMod;
-    if (spec.startsWith('.')) return load(join(dirname(abs), spec.replace(/\.js$/, '') + '.ts'));
-    throw new Error(`unresolved import ${spec}`);
-  });
-  await m.evaluate();
-  return m;
-}
+const load = await convexLoader();
 const D = (await load(join(ROOT, 'convex', 'district.ts'))).namespace;
 const T = (await load(join(ROOT, 'convex', 'tripo.ts'))).namespace;
 

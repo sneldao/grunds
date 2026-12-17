@@ -1,6 +1,6 @@
 // Week-long robot lease. Ruth's sick morning still books the apprentice.
-// The robot replaces both of them, loses to a healthy Ruth on a machine
-// morning and on a gouged board, and leaves a quieter room that survives
+// The robot replaces both of them, opens a second head in a rush, loses
+// on a gouged board, and leaves a quieter room that survives
 // dawn and the next week. Maintenance is one seeded morning, not an incident.
 //
 // Run: node web/test/robot-lease.mjs
@@ -106,8 +106,8 @@ const reseed = () => { _rs = 123456789; };
 Math.random = () => { _rs = (_rs * 1664525 + 1013904223) >>> 0; return _rs / 4294967296; };
 
 let now = 1000;
-// Decline every live y/n so the day can finish. A Ruth sick call can be
-// accepted instead — that is the apprentice cover.
+// Keep both bars operational. Ignoring the day-two incident used to
+// compare a sick barista with a broken card reader, not staffed shops.
 function pump(max = 420, acceptRuth = false) {
   const whos = [];
   for (let f = 0; f < max; f++) {
@@ -120,11 +120,11 @@ function pump(max = 420, acceptRuth = false) {
     if (ask) {
       const who = ask.kicker || '';
       whos.push(who);
-      if (acceptRuth && /RUTH/.test(who)) {
+      if (acceptRuth && ask.incident && ask.o.id === 'sick') {
         G.resolveOffer(true);
         return { whos, accepted: true };
       }
-      G.resolveOffer(false);
+      G.resolveOffer(ask.incident && (ask.o.id === 'sick' || ask.o.id === 'reader'));
     }
   }
   return { whos, accepted: false };
@@ -273,8 +273,8 @@ const maint = robotDays.find(d => d.day === maintenanceDay(7));
 const plain = robotDays.find(d => d.day !== 1 && d.day !== maintenanceDay(7));
 check(maint && plain && maint.pace < plain.pace, `call-out pace ${maint && maint.pace} should be slower than ${plain && plain.pace}`);
 check(!incidentWhos.some(w => /RUTH/.test(w)), `robot week still took Ruth’s sick call: ${incidentWhos.join(' | ')}`);
-// fixed-step arrivals fill the rush queue properly now -- a throughput
-// machine takes the throughput morning; the week check still punishes it
+// Both shops cover outages, including each one's actual costs. Compare
+// the busy day and the whole week, not just the counter's raw speed.
 check(robotDays[1].net > ruthDays[1].net, `machine morning: the robot ${robotDays[1].net.toFixed(0)} should take the rush over Ruth ${ruthDays[1].net.toFixed(0)}`);
 check(ruthWeekNet > robotWeekNet, `the week should not favour the lease (${robotWeekNet.toFixed(0)}) over Ruth (${ruthWeekNet.toFixed(0)})`);
 console.log('ROBOT    gouge', robotGouge.netToday.toFixed(0), 'day2', robotDays[1].net.toFixed(0), 'week', robotWeekNet.toFixed(0),
