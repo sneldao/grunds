@@ -4887,7 +4887,8 @@ function capturePreDawn(enteringDay) {
     saveWeek(localStorage, {
       seed: seedNow(),
       day: enteringDay,
-      playerName, standName, standArchetype, playerRole, perkBg, houseOrigin,
+      playerName, standName, playerRole, perkBg, houseOrigin,
+      standArchetype,
       softWeekDone: !!softWeekDone,
       anchor: marketAnchor,   // pillar 3 — the week's market snapshot rides the save
       weather: weatherAnchor,   // pillar 4 — and so does the week's real sky
@@ -8276,4 +8277,3 @@ try { hideFloorCue(); } catch {}
 try { paintStaticCopy(); } catch {}
 try { modals.open('title'); } catch {}
 requestAnimationFrame(loop);
-
