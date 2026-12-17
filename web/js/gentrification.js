@@ -52,13 +52,16 @@ export function modifiersForDay(day) {
   };
 }
 
-export function wavesForDay(waves, day) {
+export function wavesForDay(waves, day, { practice = false } = {}) {
   const { commuterDelayMinutes: delay } = modifiersForDay(day);
   const byTime = new Map();
   for (const w of waves) for (const s of w.spawns) {
-    const t = w.t + (s.c === 'commuters' && w.t >= 420 && w.t < 600 ? delay : 0);
+    // The class lets out together. Move orders, never create extra demand.
+    const classBreak = !practice && s.c === 'students' && s.z === 'counter' && w.t >= 840 && w.t < 960;
+    const t = classBreak ? 840 : w.t + (s.c === 'commuters' && w.t >= 420 && w.t < 600 ? delay : 0);
+    if (classBreak && !byTime.has(w.t)) byTime.set(w.t, []);
     if (!byTime.has(t)) byTime.set(t, []);
-    byTime.get(t).push({ ...s });
+    byTime.get(t).push(classBreak ? { ...s, classBreak: true } : { ...s });
   }
   return [...byTime].sort(([a], [b]) => a - b).map(([t, spawns]) => ({ t, spawns }));
 }

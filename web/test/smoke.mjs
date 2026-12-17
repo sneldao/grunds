@@ -82,7 +82,7 @@ console.error = (...a) => { if (!String(a[0]).startsWith('THREE.')) _err(...a); 
 // frames carry headroom: ticks couple to wall-clock dt between mock frames,
 // so a fast machine advances fewer game-minutes per frame. 1150 closes the
 // day (1260) with margin at any observed tick rate.
-async function runDay({ levers = false, query = '', frames = 1150, step = 16.7 } = {}) {
+async function runDay({ levers = false, query = '', frames = 1150, step = 16.7, awareness } = {}) {
   registry.clear();
   globalThis.location = { search: query };
   await import('../js/main.js?run=' + Math.random());
@@ -90,8 +90,9 @@ async function runDay({ levers = false, query = '', frames = 1150, step = 16.7 }
   if (open.disabled) throw new Error('open button still disabled — schedule fetch failed?');
   open.click();   // gesture: starts audio + crane + clock
   const G0 = globalThis.__grunds;
-G0.testState && G0.testState({ moments: true });   // ask cards ride the moment card now
+  G0.testState({ moments: true });
   if (G0.phase !== 'planning') throw new Error(`expected planning after open, got ${G0.phase}`);
+  if (awareness != null) G0.stats().demand.awareness = awareness;
   const cr = G0.commitDayPlan();
   if (!cr.ok) throw new Error('commit failed: ' + JSON.stringify(cr));
   let acted = false;
@@ -126,11 +127,17 @@ G0.testState && G0.testState({ moments: true });   // ask cards ride the moment 
 }
 
 const t0 = Date.now();
-const A = await runDay({ query: '?speed=1200' });                         // cold bar, no levers
-const B = await runDay({ levers: true, query: '?speed=1200' });           // prep path (buy cups + top up)
-const Br = await runDay({ levers: 'reprice', query: '?speed=1200' });     // price-cut path alone
-// 1x covers the cinematic street walk-in path (dt clamps at 0.1s, so ~2700 frames for a day)
-const C = await runDay({ query: '?speed=60', frames: 2900, step: 100 });   // dt clamps at 0.1s → 0.33 min/frame
+// Keep the unknown shop and the capacity probe separate: the latter needs
+// a street that knows the shop. Run the same lever comparison on both.
+const first = { query: '?speed=1200' };
+const busy = { ...first, awareness: 0.18 };
+const cold = await runDay(first);
+const coldBatch = await runDay({ ...first, levers: true });
+const coldDeal = await runDay({ ...first, levers: 'reprice' });
+const A = await runDay(busy);
+const B = await runDay({ ...busy, levers: true });
+const Br = await runDay({ ...busy, levers: 'reprice' });
+const C = await runDay({ ...busy, query: '?speed=60', frames: 2900, step: 100 });
 
 console.log('A (cold bar)  :', JSON.stringify(A.stats));
 console.log('  verdict     :', A.verdict);
@@ -140,16 +147,21 @@ console.log('C (1x walk-in) :', JSON.stringify(C.stats));
 console.log('  verdict     :', B.verdict);
 
 const fails = [];
+if (!cold.receipt || cold.clock !== '21:00') fails.push('cold start did not close');
+if (cold.stats.served + cold.stats.servedRetail < 180 || cold.stats.served >= A.stats.served)
+  fails.push(`cold start should be viable but quieter: ${cold.stats.served} counter + ${cold.stats.servedRetail} retail vs ${A.stats.served} busy counter`);
+if (cold.stats.peakQueue < 12) fails.push(`even the cold start needs a rush, saw ${cold.stats.peakQueue}`);
+for (const [label, run] of [['batch', coldBatch], ['deal', coldDeal]]) {
+  if (!run.receipt || run.stats.waveBalked >= cold.stats.waveBalked || run.stats.balked >= cold.stats.balked)
+    fails.push(`cold ${label} should cut walks: ${cold.stats.waveBalked}/${cold.stats.balked} wave/day vs ${run.stats.waveBalked}/${run.stats.balked}`);
+}
 if (A.clock !== '21:00') fails.push(`A: clock should close at 21:00, got ${A.clock}`);
 if (!A.receipt) fails.push('A: closing receipt never shown');
 if (A.stats.served < 200) fails.push(`A: too few served (${A.stats.served}) — spawn/service broken`);
 if (A.stats.peakQueue < 12) fails.push(`A: queue never built (peak ${A.stats.peakQueue}) — the scramble is missing`);
 if (A.stats.balked < 1) fails.push('A: nobody balked on a cold bar — balk logic broken');
 if (A.stats.defections < 1) fails.push('A: nobody crossed to the rival — defection broken');
-// The seeded stream is fixed, but ticks still couple to wall-clock dt between
-// frames (see runDay) — each later run lands on a different stretch of stream,
-// so B/Br/C are direction checks, not exact counts. Prep's wave edge runs ~4%
-// served / ~10% balked on this seed; allow ~8% before calling it a regression.
+if (!B.stats.prebatched || !Br.stats.repriced) fails.push('the lever comparison must actually apply both plans');
 if (B.stats.waveBalked > A.stats.waveBalked * 1.08) fails.push(`B: prep should not increase wave balks (${B.stats.waveBalked} > ${A.stats.waveBalked}+8%)`);
 if (!(B.stats.served >= A.stats.served * 0.9)) fails.push('B: prep should serve roughly as many');
 if (B.stats.balked > A.stats.balked * 1.08) fails.push(`B: prep should cut balks (${B.stats.balked} !< ${A.stats.balked}+8%)`);

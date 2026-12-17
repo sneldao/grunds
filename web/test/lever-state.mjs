@@ -283,5 +283,51 @@ const COHORTS_TEST = ['commuters', 'creatives', 'students', 'elders', 'tourists'
   }
 }
 
+{
+  // A short-staffed bar keeps working on one expensive order across minutes —
+  // the first tick makes progress, the second lands the cup.
+  const sys = new PatronSystem(mkScene(), mkWorld(), null, mkExchange(), null, { random: () => 0.99 });
+  sys.truceCeasefire = true;
+  sys.staffMul = 0.4;
+  const ctx = { batchUnits: 0, batchReservedUntil: 0, milkStock: 2, milky: 0, milkOut: false, menuPrices: { matcha: 4.80 }, repriced: false };
+  const p = sys.spawn('students', 'counter', true);
+  if (!p) fails.push('could not spawn the slow-matcha patron');
+  else {
+    p.drink = 'matcha'; p.wantsMatcha = true; p.state = 'inQueue'; p.queueRef = 'counter'; p.waitMin = 0;
+    sys.counterQ = [p];
+    const ev840 = sys.tick(840, ctx);
+    check('short-staffed bar cannot finish a matcha in one minute',
+      !ev840.some(e => e.type === 'served' && e.p === p) && ctx.milkStock === 2,
+      `served=${ev840.filter(e => e.type === 'served').length} milk=${ctx.milkStock}`);
+    const ev841 = sys.tick(841, ctx);
+    const sv = ev841.find(e => e.type === 'served' && e.p === p);
+    check('the same order lands next minute, progress kept',
+      !!sv && ctx.milkStock === 1, `served=${!!sv} milk=${ctx.milkStock}`);
+  }
+}
+{
+  // Robot week: a second head doubles bar points once five are in line.
+  const serveCount = (parallel) => {
+    const sys = new PatronSystem(mkScene(), mkWorld(), null, mkExchange(), null, { random: rng });
+    sys.truceCeasefire = true;
+    sys.staffMul = 0.58;
+    sys.parallelBar = parallel;
+    const ctx = { batchUnits: 0, batchReservedUntil: 0, milkStock: 99999, milky: 0, milkOut: false, menuPrices: { espresso: 3.20 }, repriced: false };
+    const queued = [];
+    for (let i = 0; i < 12; i++) {
+      const c = sys.spawn('commuters', 'counter', true);
+      if (c) { c.drink = 'espresso'; c.wantsMatcha = false; c.state = 'inQueue'; c.queueRef = 'counter'; c.waitMin = 0; queued.push(c); }
+    }
+    sys.counterQ = [...queued];
+    const served = sys.tick(840, ctx).filter(e => e.type === 'served').length;
+    return { served, sys };
+  };
+  const two = serveCount(true);
+  const one = serveCount(false);
+  check('second bar head doubles the pour at five in line', two.served === 9 && one.served === 4, `parallel=${two.served} single=${one.served}`);
+  two.sys.reset();
+  check('reset clears the second head', two.sys.parallelBar === false, `parallelBar=${two.sys.parallelBar}`);
+}
+
 if (fails.length) { console.error('\nFAIL:\n - ' + fails.join('\n - ')); process.exit(1); }
 console.log('\nPASS — leverState: one answer for UI, keys, and guidance — verified against a live PatronSystem');

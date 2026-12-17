@@ -63,6 +63,7 @@ export class PatronSystem {
     this.cosmetic = cosmetic;
     this.apprenticeActive = false;
     this.staffMul = 1;   // <1 short-staffed — the bar spends fewer prep-points a tick
+    this.parallelBar = false; // robot week: a second head doubles points once the line is five deep
     this.ruthStance = 'steady'; // Ruth's live stance: steady (1x), rush (1.35x points, lower tips), craft (0.72x points, +tips)
     this.capacityMult = 1; // shock capacity, separate from staffMul / Ruth's condition
     this.shockStaff = 0;   // extra hands from a merged shock; not a condition write
@@ -262,7 +263,7 @@ export class PatronSystem {
     try { this.onCosmeticCross({ x, z }); } catch { /* a silhouette never blocks the queue */ }
   }
 
-  spawn(cohort, zone, quick = false, viaCompanion = false) {
+  spawn(cohort, zone, quick = false, viaCompanion = false, classBreak = false) {
     if (!this.free.length) return null;
     const idx = this.free.pop();
     const fromLeft = this.random() < 0.5;
@@ -496,7 +497,7 @@ export class PatronSystem {
         p.goal = this._slotPos(counterSlot, this.counterQ.length - 1, p);
         if (quick) {  // at speed the crowd is just there — step out of it, keep arrival = spawn rate
           p.state = 'toQueue';
-          p.pos.set(p.goal.x + (this.random() - 0.5), 0, p.goal.z + 1.4 + this.random());
+          p.pos.set(p.goal.x + (this.random() - 0.5), 0, p.goal.z + (classBreak ? 0.5 + this.random() * 0.4 : 1.4 + this.random()));
         } else { p.state = 'walkingIn'; p.path = [door]; }
       }
     } else {
@@ -541,6 +542,7 @@ export class PatronSystem {
     const stancePaceMul = this.ruthStance === 'rush' ? 1.35 : (this.ruthStance === 'craft' ? 0.72 : 1.0);
     const staffed = (ECON.barPoints + (this.skillPts || 0)) * (this.staffMul || 1) * stancePaceMul;
     let points = (staffed + (this.shockStaff || 0)) * (this.capacityMult ?? 1);
+    if (this.parallelBar && this.queueLength >= 5) points *= 2;
     let servedN = 0;
     for (let i = 0; i < this.counterQ.length && points > 0 && servedN < ECON.servePerTick;) {
       const p = this.counterQ[i];
@@ -550,7 +552,6 @@ export class PatronSystem {
       // fall back to the wantsMatcha flag.
       const dk = p.drink || (p.wantsMatcha ? 'matcha' : 'flatwhite');
       const cost = dk === 'matcha' ? (fromBatch ? ECON.prepBatched : ECON.prepMatcha) : (DRINKS[dk]?.points ?? ECON.prepOther);
-      if (cost > points) { i++; continue; }   // bar's busy — cheaper orders slip ahead
       if (DRINKS[dk]?.milk && ctx.milkStock != null && ctx.milkStock <= 0) {
         this.counterQ.splice(i, 1);
         p.flash = 1; p.colorDirty = true;
@@ -559,7 +560,15 @@ export class PatronSystem {
         this._leave(p);
         continue;
       }
-      this.counterQ.splice(i, 1); points -= cost; servedN++;
+      // A slow shift can take multiple minutes for one drink. Progress stays
+      // with that order; it cannot be banked or spent on the next one.
+      const remaining = fromBatch ? cost : cost - (p.prepared || 0);
+      if (remaining > points) {
+        if (servedN) { i++; continue; } // smaller orders can still fit this minute
+        p.prepared = (p.prepared || 0) + points;
+        break;
+      }
+      this.counterQ.splice(i, 1); points -= remaining; servedN++;
       if (DRINKS[dk]?.milk && ctx.milkStock != null) { ctx.milkStock--; ctx.milky = (ctx.milky || 0) + 1; }
       if (fromBatch) ctx.batchUnits = Math.max(0, ctx.batchUnits - 1);
       p.hasCup = true; p.cupGreen = p.wantsMatcha; p.colorDirty = true;
@@ -1277,7 +1286,7 @@ export class PatronSystem {
     this.counterQ = []; this.registerQ = []; this.rivalQ = []; this.rivalClock = 0; this.rivalCredit = 0; this.rivalChoices = 0;
     this.ghostServed = 0; this.ghostPace = 0;   // per-day; main re-binds the pace at each openDay
     this.staffMul = 1; this.ruthStance = 'steady'; this.capacityMult = 1; this.shockStaff = 0; this.reach = 1; this.cupQuality = 1;
-    this.balkMul = 1; this.dwellMul = 1;
+    this.balkMul = 1; this.dwellMul = 1; this.parallelBar = false;
     this.turnaways = 0; this.passedBy = 0; this._boardProbe = 0; this._boardEvents = [];
     this.companionsToday = [];
     this._floorSitters = [];

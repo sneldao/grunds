@@ -430,6 +430,10 @@ if (G.phase !== 'review') fails.push(`day 3 did not close, phase ${G.phase}`);
   G.moment.block('counter');              // expiry check targets the line card only
   G.patrons.staffMul = 0.02;
   let tries = 0;
+  // wait for a quiet slot, then deal the card the expiry check needs —
+  // the natural queue spike now lands behind the day's other cards.
+  while (G.phase === 'trading' && (G.moment.active() || G.moment.pending().length) && tries++ < 1200) runFrames(1);
+  G.moment.enqueue('line', 'line:d4', { queue: 7 });
   while (G.phase === 'trading' && G.moment.active() !== 'line' && tries++ < 1200) runFrames(1);
   if (G.moment.active() !== 'line') fails.push('day-4 line moment never fired for the expiry check');
   else {

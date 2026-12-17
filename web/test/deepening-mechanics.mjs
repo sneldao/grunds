@@ -115,6 +115,18 @@ console.log('RIVAL   live diversion + credit service verified');
   const w3 = wavesForDay(schedule.waves, 3);
   if (JSON.stringify(w3.map(w => w.t)) !== JSON.stringify(orig.map(w => w.t))) fails.push('day 3 should have no wave delay');
   if (JSON.stringify(qtyMap(w3)) !== JSON.stringify(qtyMap(orig))) fails.push('day-3 waves changed spawn quantities');
+  const classSlots = w3.flatMap(w => w.spawns.filter(s => s.classBreak).map(s => [w.t, s]));
+  const origClass = orig.filter(w => w.t >= 840 && w.t < 960)
+    .flatMap(w => w.spawns.filter(s => s.c === 'students' && s.z === 'counter'));
+  if (!classSlots.length) fails.push('the 14:00 class never lets out');
+  if (classSlots.some(([t]) => t !== 840)) fails.push(`class-break spawns outside 14:00: ${classSlots.map(([t]) => t).join(',')}`);
+  if (classSlots.some(([, s]) => s.c !== 'students' || s.z !== 'counter')) fails.push('class-break moved a non-student counter spawn');
+  const moved = classSlots.reduce((n, [, s]) => n + s.q, 0);
+  const expected = origClass.reduce((n, s) => n + s.q, 0);
+  if (moved !== expected) fails.push(`class-break changed demand: moved=${moved} expected=${expected}`);
+  const prac = wavesForDay(schedule.waves, 1, { practice: true });
+  if (JSON.stringify(prac.map(w => w.spawns)) !== JSON.stringify(orig.map(w => w.spawns))) fails.push('practice day must keep the staggered classes');
+  if (JSON.stringify(schedule.waves) !== JSON.stringify(orig)) fails.push('wavesForDay mutated the raw schedule');
 }
 console.log('SHOCKS  drift-through-openDay, modifiers, and wave delay verified');
 
