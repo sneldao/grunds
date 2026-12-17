@@ -350,6 +350,9 @@
   #brief-actions { display: flex; flex-direction: column; gap: 5px; margin: 6px 0 10px; flex-shrink: 0; }
   #brief-actions button { font-size: var(--fs-2); text-align: left; padding: 8px 12px; }
   #brief-open { width: 100%; font-size: var(--fs-2); letter-spacing: .14em; border-color: var(--brass); flex-shrink: 0; }
+  #brief-objective button { min-height: 44px; padding: 6px 9px; margin-bottom: 6px; font-size: var(--fs-2); text-transform: none; }
+  #brief-objective button[aria-pressed="true"] { color: #fff9e9; background: #425330; border-color: #425330; }
+  #brief-objective > div { text-transform: none; letter-spacing: normal; font-size: var(--fs-2); line-height: 1.35; }
   #licence { position: fixed; inset: 0; z-index: 33; display: grid; place-items: center;
     background: rgba(10,8,6,.55); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .5s; }
   #licence.show { opacity: 1; pointer-events: auto; }
@@ -768,9 +771,9 @@
   <aside id="notebook">
     <h3>ROASTER’S NOTEBOOK</h3>
     <p id="notebook-body">Students arrive at 14:00.
-A matcha takes 4 minutes made to order, and 1 minute if you bought the batch.
+A made-to-order matcha takes four times the bar work of a batch cup.
 Press 1 to buy cups — leftovers spoil. Press 2 to cut the price.
-Pick one. They walk to Glasshouse once the line passes 5.</p>
+Pick one. Past five in line, some may walk to Glasshouse.</p>
   </aside>
 
   <div id="receipt" class="modal" role="dialog" aria-labelledby="receipt-heading" aria-hidden="true" inert>

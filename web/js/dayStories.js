@@ -31,6 +31,16 @@ export function waveCall({ day, lever, ratio, waveBalked, waveStockoutAt }) {
       : pick(['Tough wave — top up earlier tomorrow.', waveStockoutAt ? 'The batch ran out and the line noticed.' : 'The queue outpaced the bar.', 'The bar couldn\'t keep up with the batch.']);
 }
 
+// The week, as the street would remember it: only things that actually
+// happened — real returns, a kept promise, real contracts. No invented visits.
+export function weekMemory({ standName, mugs, top, restDay, day, robot, contracts }) {
+  const faces = top ? `${top.name} came in ${top.streak} days running.` : '';
+  const shelf = mugs ? `${mugs} ${mugs === 1 ? 'mug' : 'mugs'} on the shelf at ${standName}.` : '';
+  const shift = robot ? 'The robot took the bar this week.' : restDay > 0 && restDay <= day ? `You kept your promise. Ruth took day ${restDay} off.` : '';
+  const cover = contracts >= 2 ? `Idris wrote you ${contracts} contracts.` : '';
+  return [shelf, faces, shift, cover].filter(Boolean).join(' ');
+}
+
 // The wave's forward line: what the leftovers and the dry spell actually
 // suggest for tomorrow, not a replay of the tutorial.
 export function batchAdvice(left, dryAt) {

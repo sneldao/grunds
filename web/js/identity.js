@@ -252,6 +252,8 @@ export class WalkinPool {
   draw(cohort, rng = null) {
     const matching = this.heads.filter(h => h.cohort === cohort && !this.drawn.has(h.pid));
     if (!matching.length) return null;
+    const guest = matching.find(h => h.referredByRuth && !h.visits);
+    if (guest) { this.drawn.add(guest.pid); return guest; }
     const roll = rng || this._drawStream();
     const h = matching[(roll() * matching.length) | 0];
     this.drawn.add(h.pid);

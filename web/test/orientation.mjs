@@ -652,6 +652,14 @@ G.renderBrief();
     check('day 3 actions stay hidden without debt or threat', byId('brief-actions').style.display === 'none', deepText(byId('brief-actions')).slice(0, 120));
   }
   writeFileSync(join(LOGS, 'day3-brief-visible.txt'), visibleText(byId('brief')));
+  G.testState({ baristaCondition: 0.45 });
+  G.renderBrief();
+  const ask = byId('brief-ruth-ask');
+  check('a fading Ruth can be asked what’s wrong', !!ask, 'no brief-ruth-ask');
+  if (ask) ask.click();
+  const prom = byId('brief-ruth-promise');
+  check('asking reveals the promise button', !!prom, 'no brief-ruth-promise');
+  if (prom) prom.click();
   const savedDebt = G.exc.debt;
   G.exc.debt = CAMPAIGN.creditLimit - 300;
   // the stock is too full for a capped restock: force a deterministic
@@ -734,6 +742,8 @@ check('day 4 opens planning', G.phase === 'planning' && G.stats().day === 4, `${
   rep4.click();
   check('day 4 replace stays staged after the rerender', byId('brief-shock-replace').getAttribute('aria-pressed') === 'true', byId('brief-shock-replace').getAttribute('aria-pressed'));
   check('day 4 staging is planning-only - till and milk untouched', G.stats().till === till0 && G.stats().milkStock === milk0, `till=${G.stats().till} milk=${G.stats().milkStock}`);
+  check('the promised rest day stages Ruth home', G.stats().staffing === 'home', `staffing=${G.stats().staffing}`);
+  check('a promised rest day cannot be overridden', !G.stageDayPlan({ staffing: 'work' }) && !G.stageDayPlan({ staffing: 'apprentice' }), 'staffing override accepted');
   G.stageDayPlan({ hedge: 'hold' });
   const r4 = G.commitDayPlan();
   check('day 4 commits', r4 && r4.ok === true, JSON.stringify(r4));
@@ -752,6 +762,11 @@ G.continueFromReview();
 await new Promise(r => setTimeout(r, 10));
 G.renderBrief();
 check('day 5 opens planning', G.phase === 'planning' && G.stats().day === 5, `${G.phase} d${G.stats().day}`);
+{
+  const guest = G.patrons.walkins.heads.find(h => h.referredByRuth);
+  check('Ruth\u2019s promised guest arrives on day 5 with no invented history',
+    !!guest && guest.visits === 0 && !(guest.events || []).length, JSON.stringify(guest));
+}
 {
   const row = byId('brief-shock');
   check('day 5 surfaces the inspector inside the prep block', !!row && row.parentElement === byId('brief-prep') && /tidy/.test(deepText(row)) && /clean/.test(deepText(row)), row ? deepText(row).slice(0, 200) : 'missing');
