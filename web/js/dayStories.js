@@ -61,7 +61,7 @@ export function weekMemory({ standName, mugs, top, restDay, day, robot, contract
   const shelf = mugs ? `${mugs} ${mugs === 1 ? 'mug' : 'mugs'} on the shelf at ${standName}.` : '';
   const shift = robot ? 'The robot took the bar this week.' : restDay > 0 && restDay <= day ? `You kept your promise. Ruth took day ${restDay} off.` : '';
   const cover = contracts >= 2 ? `Idris wrote you ${contracts} contracts.` : '';
-  const hush = quiet > 0 ? (robot ? 'The room is quieter for it.' : 'The room is still quiet from the machine.') : '';
+  const hush = quiet > 0 ? (robot ? 'The room is quieter for it.' : 'The robot week left the room quiet.') : '';
   const gone = lost.length ? `${nameList(lost)} ${lost.length === 1 ? 'goes' : 'go'} to Glasshouse now.` : '';
   const back = returned.length ? `${nameList(returned)} crossed to Glasshouse, then came back.` : '';
   const over = crossed.length ? `${nameList(crossed)} crossed to Glasshouse.` : '';

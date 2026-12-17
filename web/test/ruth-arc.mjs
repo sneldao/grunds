@@ -119,5 +119,5 @@ test('weekMemory makes the robot’s quieter room legible while it persists', ()
   const base = { standName: 'THE CORNER CUP', mugs: 0, top: null, restDay: 0, day: 5, contracts: 0 };
   assert.doesNotMatch(weekMemory({ ...base, robot: false, quiet: 0 }), /quieter/);
   assert.match(weekMemory({ ...base, robot: true, quiet: 0.8 }), /The room is quieter for it\./);
-  assert.match(weekMemory({ ...base, robot: false, quiet: 0.4 }), /The room is still quiet from the machine\./);
+  assert.match(weekMemory({ ...base, robot: false, quiet: 0.4 }), /The robot week left the room quiet\./);
 });
