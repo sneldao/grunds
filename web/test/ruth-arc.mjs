@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { WalkinPool } from '../js/identity.js';
 import { PatronSystem } from '../js/patrons.js';
-import { weekMemory } from '../js/dayStories.js';
+import { weekMemory, crossingMemory, referredGuestMemory } from '../js/dayStories.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -85,4 +85,32 @@ test('Phase 4 · weekMemory recounts real events only', () => {
   const robotWeek = weekMemory({ standName: 'THE CORNER CUP', mugs: 1, top: null, restDay: 4, day: 5, robot: true, contracts: 0 });
   assert.match(robotWeek, /The robot took the bar this week\./);
   assert.doesNotMatch(robotWeek, /Ruth took day/);
+});
+
+test('weekMemory reads losses and reconciliations from the real event order', () => {
+  const roster = [
+    { name: 'Mara', absence: 'lost', events: [{ day: 2, outcome: 'defected' }] },
+    { name: 'Pip', absence: 'present', events: [{ day: 2, outcome: 'defected' }, { day: 2, outcome: 'served' }] },
+    { name: 'Dev', absence: 'away', events: [{ day: 4, outcome: 'defected' }] },
+    { name: 'Olu', absence: 'present', events: [{ day: 2, outcome: 'served' }] },
+    { name: 'Esther', absence: 'lost', events: [{ day: 2, outcome: 'balked' }, { day: 3, outcome: 'balked' }] },
+  ];
+  assert.deepEqual(crossingMemory(roster, 5), { lost: ['Mara', 'Esther'], returned: ['Pip'], crossed: ['Dev'] });
+  const summary = weekMemory({ standName: 'THE CORNER CUP', mugs: 0, top: null, restDay: 0, day: 5, robot: false, contracts: 0, ...crossingMemory(roster, 5) });
+  assert.match(summary, /Mara and Esther go to Glasshouse now\./);
+  assert.match(summary, /Pip crossed to Glasshouse, then came back\./);
+  assert.match(summary, /Dev crossed to Glasshouse\./);
+  assert.doesNotMatch(summary, /Olu/);
+});
+
+test('weekMemory only mentions Ruth’s guest after an actual serve', () => {
+  const heads = [{ name: 'Ash', referredByRuth: true, events: [] }];
+  assert.equal(referredGuestMemory(heads), null);
+  assert.equal(weekMemory({ standName: 'THE CORNER CUP', mugs: 0, top: null, restDay: 4, day: 5, robot: false, contracts: 0, ruthGuest: null }).includes('Ash'), false);
+  heads[0].events.push({ day: 5, outcome: 'balked' });
+  assert.equal(referredGuestMemory(heads), null);
+  heads[0].events.push({ day: 5, outcome: 'served' });
+  assert.deepEqual(referredGuestMemory(heads), { name: 'Ash', visits: 1 });
+  const summary = weekMemory({ standName: 'THE CORNER CUP', mugs: 0, top: null, restDay: 4, day: 5, robot: false, contracts: 0, ruthGuest: referredGuestMemory(heads) });
+  assert.match(summary, /Ash came because Ruth sent them\./);
 });

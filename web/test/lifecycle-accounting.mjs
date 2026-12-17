@@ -567,6 +567,24 @@ await new Promise(r => setTimeout(r, 5400));
     if (pt.includes('Mara has started going to Glasshouse.')) fails.push('justLost line repeated on day 5');
     if (!pt.includes('Mara’s seat is empty — they go to Glasshouse now.')) fails.push(`day-5 empty-seat line missing: ${pt}`);
   }
+  const pipIdx = G.reg.regulars.findIndex(r => r.name === 'Pip');
+  if (pipIdx < 0) fails.push('Pip missing from the roster');
+  else {
+    G.reg.noteWalkout(pipIdx, { day: 4, outcome: 'defected' });
+    G.reg.noteVisit(pipIdx, { day: 5, drink: G.reg.regulars[pipIdx].drink });
+  }
+  G.stageDayPlan({ hedge: 'hold' });
+  stageLifecycleSupplies();
+  if (!G.commitDayPlan().ok) fails.push('finale day-5 commit failed');
+  runFrames(220);
+  if (G.phase !== 'review') fails.push(`finale day-5 did not close, got ${G.phase}`);
+  else {
+    if (!G.continueFromReview()) fails.push('campaign close rejected');
+    await new Promise(r => setTimeout(r, 5300));
+    const summary = registry.get('r-summary').textContent || '';
+    if (!summary.includes('Mara goes to Glasshouse now.')) fails.push(`finale memory omitted lost Mara: ${summary}`);
+    if (!summary.includes('Pip crossed to Glasshouse, then came back.')) fails.push(`finale memory omitted Pip's reconciliation: ${summary}`);
+  }
 }
 
 // Emergency pours bill the till even when the sale dies at the counter.
