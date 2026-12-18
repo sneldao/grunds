@@ -36,7 +36,7 @@ async function sha256hex(text: string): Promise<string> {
 async function patronNamespace(name: string, scope?: string): Promise<string> {
   const patron = name.toLowerCase();
   if (!scope) return `grunds-patron-${hashKey(patron)}`;
-  return `grunds-patron-${await sha256hex(`${scope}|${patron}`)}`;
+  return `grunds-patron-${(await sha256hex(`${scope}|${patron}`)).slice(0, 32)}`;
 }
 
 interface SearchResult {
