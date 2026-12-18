@@ -144,19 +144,19 @@ export function buildWorld(scene, renderer, lite, opts = {}) {
   const pending = [];                       // async GLB placements, awaited by W.ready
   // Place a Kenney GLB: kick off the load, attach the resolved Group to
   // `parent` at the given transform. Returns the promise for chaining.
+  function trackLoad(p) {
+    pending.push(p);
+    const done = () => {
+      W._loaded = (W._loaded || 0) + 1;
+      const cb = globalThis.__grundsLoadProgress;
+      if (typeof cb === 'function') cb(W._loaded, pending.length);
+    };
+    p.then(done, done);
+    return p;
+  }
   function place(parent, url, opts = {}) {
     const p = glb.loadGLB(url, opts).then((g) => { parent.add(g); applyDistrictFogTree(g); return g; });
-    pending.push(p);
-    p.then(() => {
-      W._loaded = (W._loaded || 0) + 1;
-      const cb = globalThis.__grundsLoadProgress;
-      if (typeof cb === 'function') cb(W._loaded, pending.length);
-    }, () => {
-      W._loaded = (W._loaded || 0) + 1;
-      const cb = globalThis.__grundsLoadProgress;
-      if (typeof cb === 'function') cb(W._loaded, pending.length);
-    });
-    return p;
+    return trackLoad(p);
   }
   // Place a vendored Polyfork GLB (web/assets/polyfork/): same fire-and-
   // forget contract as place(), plus albedo-zone tinting and night-glow
@@ -166,8 +166,7 @@ export function buildWorld(scene, renderer, lite, opts = {}) {
     const p = loadPF(glb, id, opts).then((g) => {
       parent.add(g); return W.registerPF(g);
     });
-    pending.push(p);
-    return p;
+    return trackLoad(p);
   }
   W.pfNight = [];
   W.registerPF = (g) => {

@@ -158,7 +158,7 @@ function makeEl(tag = 'div') {
   Object.defineProperty(el, 'isConnected', { get: () => { let a = el; while (a._parent) a = a._parent; return a === docBody; } });
   Object.defineProperty(el, 'textContent', {
     get() { let t = ''; for (const c of el.children) t += c.nodeType === 3 ? c.v : c.textContent; return t; },
-    set(v) { for (const c of el.children) c._parent = null; el.children.length = 0; el.appendChild(textNode(v ?? '')); },
+    set(v) { for (const c of el.children) c._parent = null; el.children.length = 0; if (String(v ?? '') !== '') el.appendChild(textNode(v)); },
   });
   Object.defineProperty(el, 'innerText', {
     get() { return el.textContent; },

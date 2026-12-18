@@ -252,6 +252,14 @@ console.log('FOCUSABLES hidden/disabled/closed-details excluded');
 {
   const html = read('web/index.html');
   const css = html;
+  const styleCss = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  let cssDepth = 0, cssNegative = false;
+  for (const ch of styleCss) {
+    if (ch === '{') cssDepth++;
+    if (ch === '}') cssDepth--;
+    if (cssDepth < 0) cssNegative = true;
+  }
+  check(cssDepth === 0 && !cssNegative, 'inline stylesheet braces are balanced; the global button rule must not close early');
   for (const id of ['brief', 'letter', 'licence', 'paywall', 'desk', 'evening']) {
     const start = html.indexOf(`id="${id}"`);
     // Slice to the next modal root so long bodies (the Brief) stay covered.
@@ -267,7 +275,8 @@ console.log('FOCUSABLES hidden/disabled/closed-details excluded');
     check(css.includes(rule), `stylesheet missing: ${rule}`);
   const src = read('web/js/modals.js');
   check(src.includes("'softintro'"), 'OWNED missing softintro');
-  check(html.includes('id="softintro"') && html.includes('id="softintro-dots"'), 'index.html missing #softintro');
+  check(html.includes('id="softintro"'), 'index.html missing #softintro');
+  check(!html.includes('id="softintro-dots"'), 'softintro is one card; dead progress dots should stay gone');
   check(!css.includes('38vh'), 'old 38vh drawer cap should be gone');
 }
 console.log('STRUCTURE six modals share panel/header/body/footer; CSS scroll+footer rules present (structural only — no geometry proof)');
