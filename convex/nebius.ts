@@ -152,9 +152,13 @@ async function openaiFallback(
   }
 }
 
+function memoryScope(scope?: string): string {
+  return scope?.trim() || "unscoped";
+}
+
 // Generate an enhanced Roaster's Letter using Nebius Token Factory inference
 export const enhanceLetterNebius = action({
-  args: { body: v.string(), force: v.optional(v.boolean()) },
+  args: { body: v.string(), force: v.optional(v.boolean()), scope: v.optional(v.string()) },
   handler: async (ctx, args): Promise<NebiusInferenceResult> => {
     // Idris remembers past letters (Supermemory) — he can reference whether
     // his earlier market calls landed. No-op without SUPERMEMORY_API_KEY.
@@ -162,6 +166,7 @@ export const enhanceLetterNebius = action({
       name: "Roaster Idris",
       query: args.body.slice(0, 300),
       limit: 3,
+      scope: args.scope,
     });
     const memoryBlock = memories.length
       ? `\n\nWhat you remember writing before: ${memories.map((m) => `- ${m}`).join("; ")}.`
@@ -172,7 +177,7 @@ export const enhanceLetterNebius = action({
       `No headers, no sign-off.\n\n${args.body}${memoryBlock}`;
     let result = await cachedNebiusChat(
       ctx,
-      `nebius:letter:v1:${hashKey(args.body)}`,
+      `nebius:letter:v2:${memoryScope(args.scope)}:${hashKey(args.body)}`,
       prompt,
       220,
       args.body,
@@ -186,6 +191,7 @@ export const enhanceLetterNebius = action({
         name: "Roaster Idris",
         content: `Letter: "${result.text.slice(0, 400)}"`,
         id: `letter-${hashKey(`${args.body}|${result.text}`)}`,
+        scope: args.scope,
       });
     }
     return result;
@@ -199,6 +205,7 @@ export const regularGossipNebius = action({
     cohort: v.string(),
     context: v.string(),
     force: v.optional(v.boolean()),
+    scope: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<NebiusInferenceResult> => {
     const templated = `${args.name}: ${args.context}`;
@@ -210,6 +217,7 @@ export const regularGossipNebius = action({
       name: args.name,
       query: args.context,
       limit: 3,
+      scope: args.scope,
     });
     const memoryBlock = memories.length
       ? `\n\nThings you remember from before: ${memories.map((m) => `- ${m}`).join("; ")}.`
@@ -220,7 +228,7 @@ export const regularGossipNebius = action({
       `Return one short, punchy sentence under 14 words. No quotes, no emoji.`;
     let result = await cachedNebiusChat(
       ctx,
-      `nebius:gossip:v1:${hashKey(`${args.name}|${args.cohort}|${args.context}`)}`,
+      `nebius:gossip:v2:${memoryScope(args.scope)}:${hashKey(`${args.name}|${args.cohort}|${args.context}`)}`,
       prompt,
       40,
       templated,
@@ -237,6 +245,7 @@ export const regularGossipNebius = action({
         name: args.name,
         content: `${args.name} (${args.cohort}) reacting to "${args.context}": "${result.text}"`,
         id: `gossip-${hashKey(`${args.name}|${args.context}|${result.text}`)}`,
+        scope: args.scope,
       });
     }
     return result;

@@ -24,11 +24,19 @@ function apiKey(): string | undefined {
   return process.env.SUPERMEMORY_API_KEY;
 }
 
-// One namespace per patron — strict isolation is the product's core
-// guarantee, and it keeps one regular's memories out of another's prompt.
-// Hash-suffixed so names with spaces/punctuation stay URL-safe.
-function patronNamespace(name: string): string {
-  return `grunds-patron-${hashKey(name.toLowerCase())}`;
+// One namespace per patron within their campaign memory scope — strict
+// isolation is the product's core guarantee, and it keeps one regular's
+// memories out of another campaign's prompt. Scoped namespaces use SHA-256;
+// legacy unscoped rows keep the original short hash. Hex stays URL-safe.
+async function sha256hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function patronNamespace(name: string, scope?: string): Promise<string> {
+  const patron = name.toLowerCase();
+  if (!scope) return `grunds-patron-${hashKey(patron)}`;
+  return `grunds-patron-${(await sha256hex(`${scope}|${patron}`)).slice(0, 32)}`;
 }
 
 interface SearchResult {
@@ -38,12 +46,12 @@ interface SearchResult {
 // Recall what a patron has said/experienced before. Returns short memory
 // strings for prompt injection; [] on any failure or missing key.
 export const recall = action({
-  args: { name: v.string(), query: v.string(), limit: v.optional(v.number()) },
+  args: { name: v.string(), query: v.string(), limit: v.optional(v.number()), scope: v.optional(v.string()) },
   handler: async (_ctx, args): Promise<string[]> => {
     const key = apiKey();
     if (!key) return [];
     try {
-      const ns = patronNamespace(args.name);
+      const ns = await patronNamespace(args.name, args.scope);
       const data = await traceToolCall(
         {
           actionName: "supermemory.search",
@@ -85,12 +93,12 @@ export const recall = action({
 // diary line ("Mara said: 'the rain killed the morning rush'"). `id`
 // dedupes — reusing an id appends to the same document.
 export const remember = action({
-  args: { name: v.string(), content: v.string(), id: v.optional(v.string()) },
+  args: { name: v.string(), content: v.string(), id: v.optional(v.string()), scope: v.optional(v.string()) },
   handler: async (_ctx, args): Promise<{ stored: boolean }> => {
     const key = apiKey();
     if (!key || !args.content.trim()) return { stored: false };
     try {
-      const ns = patronNamespace(args.name);
+      const ns = await patronNamespace(args.name, args.scope);
       await traceToolCall(
         {
           actionName: "supermemory.remember",

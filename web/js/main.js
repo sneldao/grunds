@@ -56,6 +56,7 @@ import { firstMorningCopy, economicsLesson } from './orientation.js';
 import { FLOOR_CUES, CUE_STEP_CAP, shouldTeachOpening, cueSchedule, advanceElapsed, briefCueCopy, wireTapeLine, pastryTodayLine } from './floorCues.js';
 import { planTools, TOOL_IDS, toolCopy, essentialNote } from './curriculum.js';
 import { initSync } from './convexSync.js';
+import { memoryScopeFor } from './memoryScope.js';
 import { cityFromSearch, cityDisplay, cityUrl, fetchCityPack, normalizeCityName, setMoneySymbol, setMoneyRate, fmt } from './city.js';
 import { buildMailTheater } from './mailTheater.js';
 import { calculateCampaignBadge, openShareToX, formatShareText } from './share.js';
@@ -557,6 +558,25 @@ function bindPress(el, fn) {
 }
 let phase = 'onboarding';
 let runGen = 0;
+let memoryRunId = null;
+function ensureMemoryRunId() {
+  if (memoryRunId) return memoryRunId;
+  try {
+    const c = globalThis.crypto;
+    if (c && c.randomUUID) memoryRunId = c.randomUUID().replace(/-/g, '').slice(0, 24);
+    else {
+      const a = new Uint32Array(2); c.getRandomValues(a);
+      memoryRunId = [...a].map(x => x.toString(36)).join('');
+    }
+  } catch {
+    const t = typeof performance !== 'undefined' && performance.now ? performance.now().toString(36).replace('.', '') : '0';
+    memoryRunId = `m${Date.now().toString(36)}${t}`;
+  }
+  return memoryRunId;
+}
+function memoryScope() {
+  return memoryScopeFor({ seed: seedNow(), owner: sync.owner, runId: ensureMemoryRunId() });
+}
 function scheduleRun(cb, delay) {
   const gen = runGen;
   return setTimeout(() => { if (gen === runGen) cb(); }, delay);
@@ -2242,7 +2262,7 @@ function showLetter() {
     fetch(sync.url + '/ai/letter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ body: L.body }),
+      body: JSON.stringify({ body: L.body, scope: memoryScope() }),
     }).then(r => (r.ok ? r.json() : null)).then(data => {
       if (!data || data.fallback || !data.text) return;
       if (!$('letter').classList.contains('show')) return;
@@ -4886,6 +4906,7 @@ function capturePreDawn(enteringDay) {
   try {
     saveWeek(localStorage, {
       seed: seedNow(),
+      memoryRunId: ensureMemoryRunId(),
       day: enteringDay,
       playerName, standName, playerRole, perkBg, houseOrigin,
       standArchetype,
@@ -4949,6 +4970,7 @@ function applySavedWeek(save) {
   }
   houseOrigin = validOrigin(save.houseOrigin); exchange.origin = originKey(houseOrigin);
   if (save.seed != null) SEED_OVERRIDE = save.seed;
+  memoryRunId = save.memoryRunId || null;
   // Pillar 3 — restore the exact anchor the week started under (display +
   // contract). Direct assign, never setAnchor: the save's beanIndex is
   // authoritative, and saves that predate anchors stay bit-identical.
@@ -5402,8 +5424,8 @@ function startTradingDay(d) {
     fx.toast('market intel · ' + String(marketIntel.marketShift[0].reason).slice(0, 90), 'warn');
   }
   // the district talks: one named regular's take on today's market via
-  // Nebius — cached by (name|cohort|context), so every stand on this seed
-  // shares the pull. Delivered as a friend-graph bubble once they're here.
+  // Nebius — cached inside this campaign's memory scope, so a resumed week
+  // keeps one voice without importing another stand's memories.
   pendingGossip = null;
   if (sync.live && !headless) {
     const reg = REGULAR_ROSTER[(d - 1) % REGULAR_ROSTER.length];
@@ -5412,7 +5434,7 @@ function startTradingDay(d) {
     fetch(sync.url + '/ai/gossip', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: reg.name, cohort: reg.coh, context }),
+      body: JSON.stringify({ name: reg.name, cohort: reg.coh, context, scope: memoryScope() }),
     }).then(r => (r.ok ? r.json() : null)).then(data => {
       if (data && !data.fallback && data.text)
         pendingGossip = { name: reg.name, text: `${castName(reg.name)}: ${localCast(data.text)}` };
@@ -6405,6 +6427,7 @@ function reset(coreOnly = false) {
   // here and bail out after abandoning the run, leaving the floor dead.
   const wasFinale = campaignDone;   // restarting from the verdict gets a send-off
   try { clearWeek(localStorage); } catch {}
+  if (coreOnly !== true) memoryRunId = null;
   runGen++;
   guidedOpening = wantTutorial; firstPrepChosen = false;
   softWeekDone = false; coachedOpening = false;
