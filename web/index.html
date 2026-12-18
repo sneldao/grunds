@@ -656,8 +656,7 @@
   .t-kicker { font-size: 12px; letter-spacing: .5em; color: var(--brass); text-transform: uppercase; }
   #title h1 { font-family: var(--serif); font-size: clamp(50px, 6vw, 80px); margin: 10px 0 0; letter-spacing: .14em;
     color: var(--cream); text-shadow: 0 4px 40px rgba(0,0,0,.8); font-weight: 600; white-space: nowrap; }
-  body:has(#title.show) #hud, body:has(#title.show) #levers, body:has(#title.show) #sys,
-  body:has(#title.show) #feed, body:has(#title.show) #notebook, body:has(#title.show) #vitals {
+  body:has(#title.show, #licence.show, #softintro.show) :is(#hud, #levers, #sys, #feed, #notebook, #vitals, #coach, #floorcue) {
     opacity: 0; visibility: hidden; pointer-events: none; }
   .t-sub { font-family: var(--serif); font-size: 17px; letter-spacing: .62em; color: rgba(239,230,211,.8); margin-top: 2px; }
   .t-tag { font-family: var(--serif); font-style: italic; font-size: 15.5px; line-height: 1.7; color: rgba(239,230,211,.88);

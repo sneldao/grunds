@@ -23,8 +23,8 @@ assert.ok(html.includes('./assets/board/unwritten-sign.webp') && html.includes('
 assert.ok(read('tools/preview-local.mjs').includes("'.webp': 'image/webp'"), 'the local preview serves the artwork');
 assert.ok(html.includes('font-size: clamp(50px, 6vw, 80px)'),
   'the masthead is sized inside its column instead of sliding under the artwork');
-assert.ok(html.includes('body:has(#title.show) #hud') && html.includes('body:has(#title.show) #levers'),
-  'game chrome steps aside while the title is up');
+assert.ok(html.includes('body:has(#title.show, #licence.show, #softintro.show)') && html.includes(':is(#hud, #levers, #sys, #feed, #notebook, #vitals, #coach, #floorcue)'),
+  'game chrome steps aside through the title, licence, and soft opening');
 assert.ok(html.includes('boot-cup') && html.includes('@keyframes steamRise'),
   'the loader has the coffee-cup steam illustration');
 assert.ok(html.includes('@keyframes bootScan'), 'the pre-asset phase is visibly indeterminate');
