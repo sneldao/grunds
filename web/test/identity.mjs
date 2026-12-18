@@ -47,6 +47,8 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
   const main = read('web/js/main.js');
   assert.ok(main.includes('function showLicence()') && main.includes('function signLicence()'),
     'licence show/sign functions exist');
+  assert.ok((main.match(/b\.setAttribute\('aria-pressed'/g) || []).length >= 2,
+    'role and background pills expose their selected state');
   assert.ok(main.includes('function licPrimary() { return $(\'lic-sign\'); }') || main.includes("function licPrimary() { return $('lic-sign'); }"),
     'the only primary is Sign');
   assert.ok(!main.includes('LIC_STEPS'), 'the three-step machine is gone');

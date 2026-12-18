@@ -7178,18 +7178,22 @@ function showLicence() {
   roles.textContent = '';
   LIC_ROLES.forEach((r, i) => {
     const b = document.createElement('button');
+    b.type = 'button';
     b.textContent = r; b.className = i === licRole ? 'on' : '';
-    b.onclick = () => { licRole = i; [...roles.children].forEach((c, j) => c.className = j === i ? 'on' : ''); };
+    b.setAttribute('aria-pressed', String(i === licRole));
+    b.onclick = () => { licRole = i; [...roles.children].forEach((c, j) => { c.className = j === i ? 'on' : ''; c.setAttribute('aria-pressed', String(j === i)); }); };
     roles.appendChild(b);
   });
   const bgs = $('lic-bgs'), bgPerk = $('lic-bg-perk');
   bgs.textContent = '';
   LIC_BGS.forEach((g, i) => {
     const b = document.createElement('button');
+    b.type = 'button';
     b.textContent = g.label;
     b.dataset.bg = g.id;
     b.className = i === licBg ? 'on' : '';
-    b.onclick = () => { licBg = i; if (bgPerk) bgPerk.textContent = g.perk; [...bgs.children].forEach((c, j) => c.className = j === i ? 'on' : ''); };
+    b.setAttribute('aria-pressed', String(i === licBg));
+    b.onclick = () => { licBg = i; if (bgPerk) bgPerk.textContent = g.perk; [...bgs.children].forEach((c, j) => { c.className = j === i ? 'on' : ''; c.setAttribute('aria-pressed', String(j === i)); }); };
     bgs.appendChild(b);
   });
   if (bgPerk) bgPerk.textContent = LIC_BGS[licBg].perk;
