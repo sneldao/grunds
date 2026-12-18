@@ -20,6 +20,9 @@ import { join } from 'node:path';
 
 const SELF = fileURLToPath(import.meta.url);
 
+const COMPANION_FIXTURE = [{ name: 'Mara', friend: 'Nia' }];
+const RIVAL_FIXTURE = [{ move: 'prebatch', msg: 'Sam widened the batch shelf after your prebatch.', ts: 780 }];
+
 function lcg(seed) {
   let s = (seed >>> 0) || 1;
   return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
@@ -170,8 +173,12 @@ async function child(seed, cosmeticSeed, saveFile = null) {
         index: r2(s.index), hedgeSavings: r2(s.hedgeSavings), staffCondition: r2(s.staffCondition),
         frontageConv: game.frontage.count, convRng: game.frontage.random.state(), pauseProbe,
         climate: game.climate.id,
+        socialMemory: game.socialMemory ? game.socialMemory() : null,
       });
       if (game.phase !== 'review') break;
+      if (day === 1) {
+        game.testState({ companions: COMPANION_FIXTURE, rivalReactions: RIVAL_FIXTURE });
+      }
       game.continueFromReview();
       // prepareDay(day+1) → capturePreDawn wrote the next dawn's save.
       const snap = store.get('grunds.week');
@@ -191,10 +198,10 @@ async function child(seed, cosmeticSeed, saveFile = null) {
 
 if (process.argv[2] === '--donor') {
   await child(Number(process.argv[3]), Number(process.argv[4]));
-  process.exit(0);
+  process.exitCode = 0;
 } else if (process.argv[2] === '--resume') {
   await child(Number(process.argv[3]), Number(process.argv[4]), process.argv[5]);
-  process.exit(0);
+  process.exitCode = 0;
 } else {
   const { default: test } = await import('node:test');
   const run = (mode, seed, cosmeticSeed, extra) => JSON.parse(execFileSync(process.execPath,
@@ -214,6 +221,21 @@ if (process.argv[2] === '--donor') {
     assert.equal(d2.campaign.campaignDays[0].day, 1, 'day-2 save lost the day-1 cause record');
     assert.equal(d2.campaign.lastHedge, 'contract_light', 'day-2 save lost yesterday’s hedge');
     assert.ok(d2.memoryRunId, 'day-2 save is missing the campaign memory id');
+  });
+
+
+  test('resume: dawn saves carry companion and Sam reaction memory', () => {
+    assert.equal(A.crash, null, A.crash);
+    const day2 = A.days.find(d => d.day === 2);
+    assert.ok(day2, 'uninterrupted campaign never reached day 2');
+    assert.deepEqual(day2.socialMemory?.companions, COMPANION_FIXTURE);
+    assert.deepEqual(day2.socialMemory?.rivalYesterday, RIVAL_FIXTURE);
+    const day3 = A.days.find(d => d.day === 3);
+    assert.deepEqual(day3?.socialMemory?.companions, [], 'companion memory lasted longer than one morning');
+    assert.deepEqual(day3?.socialMemory?.rivalYesterday, [], 'Sam reaction memory lasted longer than one morning');
+    const save = JSON.parse(A.saves[2]);
+    assert.deepEqual(save.companions, COMPANION_FIXTURE);
+    assert.deepEqual(save.rival?.reactions, RIVAL_FIXTURE);
   });
 
   for (const resumeDay of [2, 3, 4, 5]) {

@@ -38,6 +38,9 @@ import { fileURLToPath } from 'node:url';
 
 const SELF = fileURLToPath(import.meta.url);
 
+const COMPANION_FIXTURE = [{ name: 'Mara', friend: 'Nia' }];
+const RIVAL_FIXTURE = [{ move: 'prebatch', msg: 'Sam widened the batch shelf after your prebatch.', ts: 780 }];
+
 function lcg(seed) {
   let s = (seed >>> 0) || 1;
   return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
@@ -195,6 +198,9 @@ async function child(seed, cosmeticSeed, frameMs = 100) {
       for (let i = 0; i < 300; i++) { now += 16; game.rig.update(1 / 60, now); }
       rigCheck.stillHeld = game.rig.beat?.hold === true;
     }
+    if (day === 1) {
+      game.testState({ companions: COMPANION_FIXTURE, rivalReactions: RIVAL_FIXTURE });
+    }
     game.continueFromReview();
     if (day === 1) {
       rigCheck.planningHold = game.phase === 'planning' && game.rig.beat?.hold === true;
@@ -229,7 +235,7 @@ async function child(seed, cosmeticSeed, frameMs = 100) {
                 const cb = raf; raf = null; now += frameMs; cb(now);
           }
           const s = game.stats();
-          resetDay = { till: r2(s.till), served: s.served, balked: s.balked, defections: s.defections, frontageConv: game.frontage.count, climate: game.climate.id };
+          resetDay = { till: r2(s.till), served: s.served, balked: s.balked, defections: s.defections, frontageConv: game.frontage.count, climate: game.climate.id, socialMemory: game.socialMemory ? game.socialMemory() : null };
         }
       }
     } catch (e) {
@@ -245,7 +251,7 @@ async function child(seed, cosmeticSeed, frameMs = 100) {
 
 if (process.argv[2] === '--replay') {
   await child(Number(process.argv[3]), Number(process.argv[4]), Number(process.argv[5] || 100));
-  process.exit(0);
+  process.exitCode = 0;
 } else {
   const { default: test } = await import('node:test');
   const run = (seed, cosmeticSeed, frameMs) => JSON.parse(execFileSync(process.execPath,
@@ -321,6 +327,8 @@ if (process.argv[2] === '--replay') {
     for (const k of ['till', 'served', 'balked', 'defections', 'frontageConv', 'climate']) {
       assert.equal(A.resetDay[k], d1[k], `day 1 after reset() diverged on ${k}`);
     }
+    assert.deepEqual(A.resetDay.socialMemory, { companions: [], rivalToday: [], rivalYesterday: [] },
+      'a new campaign inherited yesterday\'s companion or rival memory');
   });
 
   test('replay: a different seed produces a different campaign', () => {
