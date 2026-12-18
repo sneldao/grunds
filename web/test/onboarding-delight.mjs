@@ -47,6 +47,7 @@ console.log('ENTRY   street art · cup steam · truthful progress');
 // ---- soft opening ------------------------------------------------------------
 assert.ok(!html.includes('softintro-dots'), 'the one-card soft opening does not promise a second step');
 assert.ok(main.includes("prim.textContent = 'Open the doors'"), 'the soft opening keeps one visible decision');
+assert.ok(html.includes('#softintro-skip') && html.includes('color: rgba(42,36,28,.72)'), 'the soft-opening skip remains legible on cream');
 assert.ok(main.includes("portraitCanvas('ruth', 'commuters', 72)"), 'Ruth is visibly present at the first opening');
 console.log('OPENING  Ruth portrait · one choice · no dead progress dots');
 
