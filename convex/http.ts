@@ -676,7 +676,7 @@ export const syncSetEntitlement = httpAction(async (ctx, req) => {
 });
 
 export const aiLetter = httpAction(async (ctx, req) => {
-  let payload: { body?: string };
+  let payload: { body?: string; scope?: string };
   try {
     payload = (await req.json()) as typeof payload;
   } catch {
@@ -686,6 +686,7 @@ export const aiLetter = httpAction(async (ctx, req) => {
   try {
     const result = await ctx.runAction(api.nebius.enhanceLetterNebius, {
       body: payload.body.slice(0, 4000),
+      scope: typeof payload.scope === "string" ? payload.scope.slice(0, 160) : undefined,
     });
     return json(result);
   } catch (e) {
@@ -694,7 +695,7 @@ export const aiLetter = httpAction(async (ctx, req) => {
 });
 
 export const aiGossip = httpAction(async (ctx, req) => {
-  let payload: { name?: string; cohort?: string; context?: string };
+  let payload: { name?: string; cohort?: string; context?: string; scope?: string };
   try {
     payload = (await req.json()) as typeof payload;
   } catch {
@@ -707,6 +708,7 @@ export const aiGossip = httpAction(async (ctx, req) => {
       name: payload.name.slice(0, 40),
       cohort: (payload.cohort ?? "regular").slice(0, 40),
       context: payload.context.slice(0, 600),
+      scope: typeof payload.scope === "string" ? payload.scope.slice(0, 160) : undefined,
     });
     return json(result);
   } catch (e) {

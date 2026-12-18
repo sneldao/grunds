@@ -213,6 +213,7 @@ if (process.argv[2] === '--donor') {
     const d2 = JSON.parse(A.saves[2]);
     assert.equal(d2.campaign.campaignDays[0].day, 1, 'day-2 save lost the day-1 cause record');
     assert.equal(d2.campaign.lastHedge, 'contract_light', 'day-2 save lost yesterday’s hedge');
+    assert.ok(d2.memoryRunId, 'day-2 save is missing the campaign memory id');
   });
 
   for (const resumeDay of [2, 3, 4, 5]) {
@@ -233,6 +234,7 @@ if (process.argv[2] === '--donor') {
         const a = JSON.parse(A.saves[d]), b = JSON.parse(R.saves[d]);
         assert.deepEqual(b.campaign, a.campaign);
         assert.deepEqual(b.staff, a.staff);
+        assert.equal(b.memoryRunId, a.memoryRunId, `day-${d} resume lost the campaign memory id`);
         assert.equal(b.standArchetype, a.standArchetype);
       }
     });

@@ -141,13 +141,17 @@
 
 - `convex/supermemory.ts` — `recall`/`remember` actions over
   `api.supermemory.ai` (`/ns/{namespace}/search|document`, Bearer
-  `SUPERMEMORY_API_KEY`). One namespace per patron
-  (`grunds-patron-<hash(name)>`) — strict isolation is the product's core
-  guarantee. Both surfaces are `gen_ai.execute_tool` traced.
+  `SUPERMEMORY_API_KEY`). One namespace per patron per campaign memory
+  scope (`grunds-patron-<hash(scope|name)>`; requests without a scope keep
+  the legacy `grunds-patron-<hash(name)>` namespace) — strict isolation is
+  the product's core guarantee. Both surfaces are `gen_ai.execute_tool`
+  traced. The client scope is seed + stand owner + a random memoryRunId
+  captured in the dawn save; resuming keeps it, resetting rewinds it.
 - Wired into `nebius.regularGossipNebius`: recalled memories are folded
   into the prompt ("Things you remember from before:"), and fresh
   non-fallback lines are written back as memories. Cached/fallback
-  results don't write.
+  results don't write. Letter/gossip cache keys are v2 memory-scope keys
+  so prose written under one campaign's memories cannot cross into another.
 - LIVE (Dec 15): `SUPERMEMORY_API_KEY` set on dev+prod (key "grunds",
   org thisyearnofear). Recall uses `searchMode:"hybrid"` — "memories"
   mode lags minutes behind ingestion for short snippets. Verified
