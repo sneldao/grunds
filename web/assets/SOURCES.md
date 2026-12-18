@@ -9,8 +9,9 @@ assets — in-game use is fine). Do not commit other packs' files here without
 listing them.
 
 `board/seed-*.jpg` are captures of our own scenes. `board/first-light.webp`
-is a cropped, brightened derivative of `board/seed-7.jpg` for the entry and
-pitch-licence artwork.
+is a cropped, brightened derivative of `board/seed-7.jpg` for the entry
+artwork. `board/unwritten-sign.webp` derives from the same capture with the
+sign lettering removed, so the pitch licence can put the player's name on it.
 
 **As of 2026-09-09 every asset in this directory was loaded by `web/js/world.js`
 via the vendored GLTFLoader (see `web/js/loader.js`).** That was true when only

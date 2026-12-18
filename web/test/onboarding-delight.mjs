@@ -18,6 +18,8 @@ for (const id of ['boot-progress', 'boot-line', 'bootfill'])
   assert.ok(html.includes(`id="${id}"`), `title has #${id}`);
 assert.ok(html.includes('t-postcard') && html.includes('./assets/board/first-light.webp'),
   'the entry leads with street artwork');
+assert.ok(html.includes('./assets/board/unwritten-sign.webp') && html.includes('its sign still blank'),
+  'the licence artwork leaves the sign blank for the player');
 assert.ok(read('tools/preview-local.mjs').includes("'.webp': 'image/webp'"), 'the local preview serves the artwork');
 assert.ok(html.includes('font-size: clamp(50px, 6vw, 80px)'),
   'the masthead is sized inside its column instead of sliding under the artwork');

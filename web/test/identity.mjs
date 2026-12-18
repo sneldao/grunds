@@ -34,8 +34,8 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
   assert.ok(!html.includes('id="lic-optional"'), 'role and background are a visible choice, not a fold');
   assert.ok(html.includes('id="lic-bg-perk"'), 'the selected background echoes its perk');
   assert.ok(html.includes('<details id="lic-streets"'), 'street links are tucked away');
-  assert.ok(html.includes('lic-visual') && html.includes('lic-street-img') && html.includes('first-light.webp'),
-    'the licence leads with street artwork');
+  assert.ok(html.includes('lic-visual') && html.includes('lic-street-img') && html.includes('unwritten-sign.webp'),
+    'the licence leads with street artwork whose sign is blank for the player');
   assert.ok(html.includes('lic-culture') && html.includes('coffee-cup.svg') && html.includes('coffee-beans.svg') && html.includes('croissant.svg'),
     'coffee culture glyphs dress the licence');
   assert.ok(!html.includes('the name on the lease · the name on the sign. blank is fine'), 'the old two-part helper is gone');
