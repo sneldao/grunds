@@ -16,6 +16,8 @@
     --fs-1: 12px; --fs-2: 13.5px; --fs-3: 15px; --fs-4: 17px;
   }
   * { box-sizing: border-box; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   body { margin: 0; overflow: hidden; background: #0b0e14; font-family: var(--mono); color: var(--paper); }
   canvas { display: block; }
   /* The WebGL view sits under every control. A drag starts on the canvas;
@@ -356,28 +358,58 @@
   #licence { position: fixed; inset: 0; z-index: 33; display: grid; place-items: center;
     background: rgba(10,8,6,.55); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .5s; }
   #licence.show { opacity: 1; pointer-events: auto; }
-  .lic-paper { --modal-width: 520px; }
-  .lic-field { display: block; font-size: var(--fs-1); letter-spacing: .14em; text-transform: uppercase; opacity: .7; margin: 12px 0 4px; }
+  .lic-paper { --modal-width: min(880px, calc(100vw - 32px)); }
+  #licence .modal-header { padding-bottom: 8px; }
+  #licence .modal-body { padding-top: 0; }
+  .lic-grid { display: grid; grid-template-columns: minmax(240px, .82fr) minmax(340px, 1.18fr); gap: 20px; align-items: stretch; }
+  .lic-visual { position: relative; min-height: 350px; margin: 0; overflow: hidden; border: 1px solid rgba(201,162,39,.38);
+    background: var(--ink); box-shadow: inset 0 0 0 1px rgba(23,19,16,.18); }
+  .lic-visual img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 38% center; opacity: .94; }
+  .lic-visual::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(to bottom, rgba(23,19,16,.08), transparent 42%, rgba(23,19,16,.74)); }
+  .lic-visual figcaption { position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 2; color: var(--cream);
+    display: flex; flex-direction: column; gap: 2px; text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+  .lic-visual figcaption span { font-size: var(--fs-1); letter-spacing: .18em; text-transform: uppercase; color: rgba(239,230,211,.72); }
+  .lic-visual figcaption strong { font-family: var(--serif); font-size: 24px; letter-spacing: .12em; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
+  .lic-visual figcaption em { font-family: var(--serif); font-size: var(--fs-2); color: rgba(239,230,211,.86); }
+  .lic-stamp { position: absolute; right: 13px; top: 13px; z-index: 2; padding: 4px 8px; border: 2px solid var(--neg);
+    border-radius: 2px; color: var(--neg); background: rgba(246,239,224,.78); font-size: var(--fs-1); letter-spacing: .16em;
+    text-transform: uppercase; transform: rotate(7deg); }
+  .lic-culture { position: absolute; left: 13px; top: 13px; z-index: 2; display: flex; gap: 7px; }
+  .lic-culture span { position: relative; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(201,162,39,.75);
+    background: rgba(246,239,224,.86); box-shadow: 0 2px 10px rgba(0,0,0,.22); }
+  .lic-culture span::before { content: ""; position: absolute; inset: 6px; background: var(--ink);
+    -webkit-mask: var(--lic-icon) center / contain no-repeat; mask: var(--lic-icon) center / contain no-repeat; }
+  .lic-cup { --lic-icon: url('./assets/icons/coffee-cup.svg'); }
+  .lic-beans { --lic-icon: url('./assets/icons/coffee-beans.svg'); }
+  .lic-pastry { --lic-icon: url('./assets/icons/croissant.svg'); }
+  .lic-form { min-width: 0; }
+  .lic-fields { display: grid; grid-template-columns: minmax(88px, .72fr) minmax(170px, 1.28fr); gap: 0 12px; }
+  .lic-field { display: block; font-size: var(--fs-1); letter-spacing: .14em; text-transform: uppercase; opacity: .7; margin: 8px 0 4px; }
   .lic-field input { display: block; width: 100%; margin-top: 4px; background: none; border: none;
     border-bottom: 1.5px solid rgba(42,36,28,.4); font-family: var(--serif); font-size: 19px;
     color: #2a241c; padding: 2px 0; letter-spacing: .04em; }
   .lic-field input:focus { outline: none; border-bottom-color: #7a2a18; }
-  .lic-label { font-size: var(--fs-1); letter-spacing: .16em; text-transform: uppercase; opacity: .55; margin: 14px 0 6px; }
+  .lic-label { font-size: var(--fs-1); letter-spacing: .16em; text-transform: uppercase; opacity: .55; margin: 12px 0 6px; }
   .lic-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-  .lic-pills button { font-size: var(--fs-1); }
-  .lic-pills button.on { border-color: #7a2a18; background: #7a2a18; }
-  .lic-bgs button { flex: 1 1 46%; text-align: left; }
-  .lic-perk { font-size: var(--fs-1); font-style: italic; color: #7a2a18; opacity: .85; margin: 8px 0 2px; min-height: 1.2em; }
+  .lic-pills button { position: relative; font-size: var(--fs-1); min-height: 38px; padding-left: 10px; padding-right: 10px; }
+  .lic-pills button.on { border-color: #7a2a18; background: #7a2a18; color: var(--cream); }
+  .lic-bgs button { flex: 1 1 calc(50% - 6px); text-align: left; padding-left: 34px; }
+  .lic-bgs button::before { content: ""; position: absolute; left: 9px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%);
+    background: currentColor; -webkit-mask: var(--lic-bg-icon) center / contain no-repeat; mask: var(--lic-bg-icon) center / contain no-repeat; }
+  .lic-bgs button[data-bg="ex-barista"] { --lic-bg-icon: url('./assets/icons/coffee-cup.svg'); }
+  .lic-bgs button[data-bg="ex-accountant"] { --lic-bg-icon: url('./assets/icons/coins.svg'); }
+  .lic-bgs button[data-bg="newcomer"] { --lic-bg-icon: url('./assets/icons/croissant.svg'); }
+  .lic-bgs button[data-bg="circuit"] { --lic-bg-icon: url('./assets/icons/coffee-beans.svg'); }
+  .lic-perk { font-size: var(--fs-1); font-style: italic; color: #7a2a18; opacity: .85; margin: 7px 0 2px; min-height: 1.2em; }
   #lic-sign, #lic-next { width: 100%; margin-top: 0; letter-spacing: .16em; border-color: var(--brass); }
-  .lic-hint { text-align: center; font-size: var(--fs-1); opacity: .5; margin-top: 8px; font-style: italic; }
+  .lic-hint { text-align: center; font-size: var(--fs-1); opacity: .5; margin-top: 6px; font-style: italic; }
   .lic-cityline { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 4px; }
   .lic-cityline .lic-hint { text-align: left; margin-top: 0; flex: 1; }
+  .lic-worldhint { margin-top: -4px; }
   #lic-go-city { flex: none; font-size: var(--fs-1); letter-spacing: .12em; text-transform: uppercase;
     color: #7a2a18; text-decoration: none; border-bottom: 1px dotted #7a2a18; }
   #lic-go-city:hover { color: #571f12; }
-  #lic-dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
-  #lic-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(58,50,38,.22); }
-  #lic-dots span.on { background: var(--brass); }
   #desk, #paywall, #evening, #customer-center { position: fixed; inset: 0; z-index: 32; display: grid; place-items: center;
     background: rgba(10,8,6,.55); backdrop-filter: blur(4px); opacity: 0; pointer-events: none;
     transition: opacity .5s ease; }
@@ -496,9 +528,6 @@
   #softintro-primary { width: 100%; font-size: var(--fs-2); letter-spacing: .14em; border-color: var(--brass); min-height: 44px; }
   #softintro-skip { margin-top: 10px; font-size: var(--fs-1); letter-spacing: .08em; border: 0;
     background: none; opacity: .6; padding: 0; }
-  #softintro-dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
-  #softintro-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(58,50,38,.22); }
-  #softintro-dots span.on { background: var(--brass); }
   #softintro-step.si-in, #lic-step.si-in { animation: siIn .26s ease-out; }
   @keyframes siIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { #softintro-step.si-in, #lic-step.si-in { animation: none; } }
@@ -618,21 +647,59 @@
 
   /* ---- title screen ---- */
   #title { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; grid-template-columns: minmax(0, 1fr);
-    background: rgba(10, 8, 6, .45); backdrop-filter: blur(7px) saturate(1.1);
+    background: rgba(10, 8, 6, .30); backdrop-filter: blur(2px) saturate(1.08);
     transition: opacity 1.3s ease; }
   #title.gone { opacity: 0; pointer-events: none; }
-  .t-inner { text-align: center; max-width: 560px; padding: 0 24px; }
-  .t-kicker { font-size: 12px; letter-spacing: .5em; text-indent: .5em; color: var(--brass); text-transform: uppercase; }
-  #title h1 { font-family: var(--serif); font-size: clamp(56px, 10vw, 92px); margin: 10px 0 0; letter-spacing: .18em; text-indent: .18em;
+  .t-inner { width: min(980px, calc(100vw - 32px)); display: grid; grid-template-columns: minmax(240px, .82fr) minmax(320px, 1fr);
+    gap: 26px; align-items: center; text-align: left; padding: 0 12px; }
+  .t-copy { min-width: 0; }
+  .t-kicker { font-size: 12px; letter-spacing: .5em; color: var(--brass); text-transform: uppercase; }
+  #title h1 { font-family: var(--serif); font-size: clamp(50px, 6vw, 80px); margin: 10px 0 0; letter-spacing: .14em;
     color: var(--cream); text-shadow: 0 4px 40px rgba(0,0,0,.8); font-weight: 600; white-space: nowrap; }
-  .t-sub { font-family: var(--serif); font-size: 17px; letter-spacing: .62em; text-indent: .62em; color: rgba(239,230,211,.8); margin-top: 2px; }
-  .t-tag { font-family: var(--serif); font-style: italic; font-size: 15.5px; line-height: 1.7; color: rgba(239,230,211,.85);
-    margin: 26px 0 30px; white-space: pre-line; }
+  body:has(#title.show) #hud, body:has(#title.show) #levers, body:has(#title.show) #sys,
+  body:has(#title.show) #feed, body:has(#title.show) #notebook, body:has(#title.show) #vitals {
+    opacity: 0; visibility: hidden; pointer-events: none; }
+  .t-sub { font-family: var(--serif); font-size: 17px; letter-spacing: .62em; color: rgba(239,230,211,.8); margin-top: 2px; }
+  .t-tag { font-family: var(--serif); font-style: italic; font-size: 15.5px; line-height: 1.7; color: rgba(239,230,211,.88);
+    margin: 24px 0 0; white-space: pre-line; }
+  .t-ruth { font-size: 11px; letter-spacing: .14em; opacity: .75; margin-top: 6px; font-style: normal; }
+  .t-visual { min-width: 0; }
+  .t-postcard { position: relative; margin: 0; padding: 10px 10px 32px; background: var(--cream); color: var(--ink);
+    border: 1px solid rgba(201,162,39,.45); box-shadow: 0 22px 60px rgba(0,0,0,.48); transform: rotate(1.1deg); }
+  .t-postcard img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .t-postcard figcaption { position: absolute; left: 14px; bottom: 7px; font-family: var(--serif); font-style: italic;
+    font-size: var(--fs-1); color: rgba(42,36,28,.72); }
+  .t-stamp { position: absolute; right: 13px; top: 13px; padding: 3px 7px; border: 2px solid var(--neg); border-radius: 2px;
+    color: var(--neg); background: rgba(246,239,224,.78); font-size: var(--fs-1); letter-spacing: .16em; text-transform: uppercase;
+    transform: rotate(6deg); }
+  #boot-progress { margin-top: 14px; display: flex; align-items: center; gap: 12px; min-height: 58px;
+    padding: 9px 12px; border: 1px solid rgba(201,162,39,.38); background: rgba(23,19,16,.78);
+    box-shadow: 0 12px 34px rgba(0,0,0,.34); backdrop-filter: blur(3px); }
+  .boot-cup { position: relative; width: 44px; height: 40px; flex: none; }
+  .boot-cup::before { content: ""; position: absolute; left: 7px; right: 13px; bottom: 4px; height: 20px;
+    background: var(--cream); border: 2px solid var(--brass); border-top-width: 3px; border-radius: 2px 2px 8px 8px; }
+  .boot-cup::after { content: ""; position: absolute; right: 4px; bottom: 11px; width: 10px; height: 11px;
+    border: 2px solid var(--brass); border-left: 0; border-radius: 0 8px 8px 0; }
+  .boot-cup span { position: absolute; bottom: 26px; width: 8px; height: 14px; border-left: 2px solid var(--teal);
+    border-radius: 50%; opacity: 0; animation: steamRise 2.4s ease-in-out infinite; }
+  .boot-cup span:nth-child(1) { left: 12px; animation-delay: 0s; }
+  .boot-cup span:nth-child(2) { left: 20px; animation-delay: .55s; }
+  .boot-cup span:nth-child(3) { left: 28px; animation-delay: 1.1s; }
+  .boot-readout { flex: 1; min-width: 0; }
+  #boot-line { font-family: var(--serif); font-style: italic; font-size: var(--fs-2); color: rgba(239,230,211,.92);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bootbar { height: 5px; margin-top: 7px; overflow: hidden; background: rgba(239,230,211,.18); border-radius: 4px; }
+  #bootfill { display: block; width: 0; height: 100%; background: var(--brass); border-radius: inherit; transition: width .35s ease; }
+  #boot-progress.indeterminate #bootfill { width: 34%; animation: bootScan 1.5s ease-in-out infinite; }
+  .t-actions { grid-column: 1 / -1; text-align: center; }
   #open { font-size: var(--fs-4); padding: 14px 26px; letter-spacing: .14em; border-width: 1.5px; }
   #open:enabled { border-color: var(--brass); box-shadow: 0 0 30px rgba(201,162,39,.22); }
   #open:enabled:hover { background: rgba(201,162,39,.2); }
   #resume { display: block; margin: 10px auto 0; font-size: var(--fs-3); letter-spacing: .08em; }
   #resume[hidden] { display: none; }
+  @keyframes steamRise { 0% { opacity: 0; transform: translateY(5px) scale(.85); } 35% { opacity: .85; } 100% { opacity: 0; transform: translateY(-8px) scale(1.08); } }
+  @keyframes bootScan { 0% { transform: translateX(-105%); } 100% { transform: translateX(305%); } }
+  @media (prefers-reduced-motion: reduce) { .boot-cup span, #boot-progress.indeterminate #bootfill { animation: none; } }
   #restart-ask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(10,8,6,.62); }
   #restart-ask[hidden] { display: none; }
   #restart-ask .paper { background: var(--cream); color: var(--ink); padding: 22px 24px; width: min(420px, calc(100vw - 32px)); }
@@ -661,7 +728,26 @@
   #tutorial .tcard { --modal-width: 460px; background: linear-gradient(176deg,#f6efe0,#e8dcc2); color: #2a241c; border-radius: 4px; box-shadow: 0 26px 70px rgba(0,0,0,.6); border-top: 4px double var(--brass); }
   #tutorial .stepk { font-size: var(--fs-1); letter-spacing: .35em; color: #7a5a2a; text-transform: uppercase; text-align: center; }
   #tutorial h3 { margin: 8px 0 10px; font-family: var(--serif); font-size: 22px; letter-spacing: .14em; text-align: center; }
+  #tbody { font-family: var(--serif); font-size: var(--modal-body-size); line-height: 1.65; }
   #tutorial p { font-family: var(--serif); font-size: var(--modal-body-size); line-height: 1.65; margin: 0 0 12px; }
+  .tut-scene { position: relative; height: 92px; margin: 2px 0 12px; overflow: hidden; border: 1px solid rgba(201,162,39,.32);
+    background: linear-gradient(to bottom, rgba(23,19,16,.88), rgba(23,19,16,.70)); color: var(--cream); }
+  .tut-time { position: absolute; left: 12px; right: 12px; top: 9px; display: flex; justify-content: space-between; align-items: center;
+    font-size: var(--fs-1); letter-spacing: .16em; text-transform: uppercase; color: rgba(239,230,211,.68); }
+  .tut-time b { color: var(--brass); font-size: var(--fs-3); letter-spacing: .08em; }
+  .tut-shop { position: absolute; left: 16px; bottom: 12px; width: 74px; height: 42px; background: var(--cream); border: 2px solid rgba(201,162,39,.75); }
+  .tut-shop::before { content: ""; position: absolute; left: -4px; right: -4px; top: -11px; height: 13px;
+    background: repeating-linear-gradient(90deg, var(--teal) 0 9px, var(--cream) 9px 18px); border: 1px solid rgba(201,162,39,.55); }
+  .tut-shop::after { content: ""; position: absolute; left: 11px; right: 11px; top: 12px; bottom: 8px; background: rgba(201,162,39,.34); }
+  .tut-queue { position: absolute; left: 108px; right: 14px; bottom: 15px; display: flex; align-items: flex-end; gap: 5px; }
+  .tut-queue i { width: 10px; height: 21px; border-radius: 5px 5px 2px 2px; background: var(--matcha); box-shadow: 0 1px 0 rgba(0,0,0,.2); }
+  .tut-queue i:nth-child(2n) { height: 17px; background: var(--brass); }
+  .tut-queue i:nth-child(5) { opacity: .72; } .tut-queue i:nth-child(6) { opacity: .48; } .tut-queue i:nth-child(7) { opacity: .28; }
+  .tut-lede { margin-bottom: 8px !important; }
+  .tut-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .tut-choice { padding: 8px 10px; border-left: 3px solid var(--brass); background: rgba(201,162,39,.07); font-size: var(--fs-1); line-height: 1.45; }
+  .tut-choice b { display: block; font-size: var(--fs-2); margin-bottom: 2px; }
+  .tut-warning { border-top: 1px dashed rgba(42,36,28,.20); padding-top: 8px; color: #7a2a18; font-style: italic; }
   #tutorial .trow { display: flex; gap: 8px; margin-top: 16px; }
   #tutorial .trow button { flex: 1; }
   #tutorial .skip { display: block; margin: 14px auto 0; background: transparent; border-color: transparent; color: #7a5a2a; font-size: var(--fs-1); text-decoration: underline; }
@@ -685,6 +771,35 @@
     .coach-live #feed .note:not(.warn):not(.bad) { display: none; }
     .note { max-width: 240px; font-size: var(--fs-1); padding: 6px 10px; }
     #title h1 { font-size: clamp(40px, 12vw, 118px); letter-spacing: .12em; text-indent: .12em; }
+    .t-inner { grid-template-columns: 1fr; gap: 12px; align-items: start; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 0; }
+    .t-copy { text-align: center; }
+    .t-visual { order: -1; }
+    .t-postcard { padding: 6px 6px 22px; transform: none; }
+    .t-postcard img { height: 128px; }
+    .t-postcard figcaption { bottom: 4px; font-size: 10px; }
+    .t-stamp { padding: 2px 5px; font-size: 10px; }
+    .t-tag { margin-top: 12px; }
+    .t-controls { margin-top: 12px; }
+    #boot-progress { min-height: 50px; margin-top: 8px; padding: 7px 9px; }
+    .boot-cup { width: 38px; height: 35px; }
+    #prompt-intro { margin-top: 10px; margin-bottom: 10px; }
+    #open { padding: 12px 22px; }
+    .lic-grid { grid-template-columns: 1fr; gap: 10px; }
+    .lic-visual { min-height: 120px; height: 124px; }
+    .lic-visual img { object-position: center 44%; }
+    .lic-visual figcaption { left: 12px; right: 12px; bottom: 8px; }
+    .lic-visual figcaption strong { font-size: 16px; }
+    .lic-visual figcaption span, .lic-visual figcaption em { display: none; }
+    .lic-culture span { width: 24px; height: 24px; }
+    .lic-culture span::before { inset: 5px; }
+    .lic-stamp { padding: 2px 5px; font-size: 10px; }
+    #licence .modal-header, #licence .modal-footer { padding-left: 16px; padding-right: 16px; }
+    #licence .modal-body { padding-left: 16px; padding-right: 16px; }
+    .lic-fields { grid-template-columns: minmax(82px, .72fr) minmax(150px, 1.28fr); }
+    .lic-pills button { min-height: 44px; }
+    .lic-bgs button { padding-left: 29px; }
+    .lic-bgs button::before { left: 7px; width: 15px; height: 15px; }
+    .tut-choices { grid-template-columns: 1fr; }
     #levers { left: 10px; right: 10px; bottom: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: none; }
     #levers button { font-size: var(--fs-1); padding: 9px 10px; min-height: 44px; }
     #levers button[hidden] { display: none; }
@@ -999,7 +1114,6 @@ Pick one. Past five in line, some may walk to Glasshouse.</p>
           <button id="softintro-primary"></button>
           <button id="softintro-skip" type="button" style="display:none">Skip the soft opening</button>
         </div>
-        <div id="softintro-dots"><span class="on"></span><span></span></div>
       </div>
     </div>
   </div>
@@ -1013,29 +1127,43 @@ Pick one. Past five in line, some may walk to Glasshouse.</p>
       </header>
       <div class="modal-body">
         <div id="lic-step" class="si-in">
-          <div id="lic-step-0">
-            <label class="lic-field">name<input id="lic-name" maxlength="16" value="Sam" placeholder="Sam" autocomplete="off"></label>
-            <label class="lic-field">stand<input id="lic-stand" maxlength="22" value="THE CORNER CUP" placeholder="THE CORNER CUP" autocomplete="off"></label>
-            <div class="lic-hint">the name on the lease · the name on the sign. blank is fine — the district decides</div>
-            <div class="lic-label">signed as</div>
-            <div id="lic-roles" class="lic-pills"></div>
-            <div class="lic-label">before this</div>
-            <div id="lic-bgs" class="lic-pills lic-bgs"></div>
-            <div id="lic-bg-perk" class="lic-perk"></div>
-            <details id="lic-more">
-              <summary>city &amp; street — optional</summary>
-              <label class="lic-field">city<input id="lic-city" maxlength="60" placeholder="your city — optional" autocomplete="off"></label>
-              <div class="lic-cityline"><span class="lic-hint" id="lic-city-hint" hidden></span><a href="#" id="lic-go-city">pitch in this city →</a></div>
-              <label class="lic-field">your street<input id="lic-world" maxlength="200" placeholder="a rainy neon district — optional" autocomplete="off"></label>
-              <div class="lic-hint" style="margin-top:-4px">describe the district — its sky, its crowd, its rival. the builders read it overnight</div>
-              <details id="lic-streets">
-                <summary>other streets</summary>
-                <p class="lic-hint">a built street opens with its Row already standing · your own street opens its leases on day 3</p>
-                <button id="lic-see-street" type="button">see a built street</button>
-                <button id="lic-new-street" type="button">build your own street</button>
-                <a href="/streets.html" target="_blank" rel="noopener">browse the streets</a>
+          <div id="lic-step-0" class="lic-grid">
+            <figure class="lic-visual">
+              <img id="lic-street-img" src="./assets/board/first-light.webp" alt="The café row glowing before opening">
+              <span class="lic-stamp">week one</span>
+              <div class="lic-culture" aria-hidden="true"><span class="lic-cup"></span><span class="lic-beans"></span><span class="lic-pastry"></span></div>
+              <figcaption>
+                <span>first light on the row</span>
+                <strong id="lic-visual-stand">THE CORNER CUP</strong>
+                <em>opens Monday</em>
+              </figcaption>
+            </figure>
+            <div class="lic-form">
+              <div class="lic-fields">
+                <label class="lic-field">name<input id="lic-name" maxlength="16" value="Sam" placeholder="Sam" autocomplete="off"></label>
+                <label class="lic-field">stand<input id="lic-stand" maxlength="22" value="THE CORNER CUP" placeholder="THE CORNER CUP" autocomplete="off"></label>
+              </div>
+              <div class="lic-hint">blank is fine — the district decides</div>
+              <div class="lic-label">signed as</div>
+              <div id="lic-roles" class="lic-pills"></div>
+              <div class="lic-label">before this</div>
+              <div id="lic-bgs" class="lic-pills lic-bgs"></div>
+              <div id="lic-bg-perk" class="lic-perk"></div>
+              <details id="lic-more">
+                <summary>city &amp; street — optional</summary>
+                <label class="lic-field">city<input id="lic-city" maxlength="60" placeholder="your city — optional" autocomplete="off"></label>
+                <div class="lic-cityline"><span class="lic-hint" id="lic-city-hint" hidden></span><a href="#" id="lic-go-city">pitch in this city →</a></div>
+                <label class="lic-field">your street<input id="lic-world" maxlength="200" placeholder="a rainy neon district — optional" autocomplete="off"></label>
+                <div class="lic-hint lic-worldhint">describe the district — its sky, its crowd, its rival. the builders read it overnight</div>
+                <details id="lic-streets">
+                  <summary>other streets</summary>
+                  <p class="lic-hint">a built street opens with its Row already standing · your own street opens its leases on day 3</p>
+                  <button id="lic-see-street" type="button">see a built street</button>
+                  <button id="lic-new-street" type="button">build your own street</button>
+                  <a href="/streets.html" target="_blank" rel="noopener">browse the streets</a>
+                </details>
               </details>
-            </details>
+            </div>
           </div>
         </div>
       </div>
@@ -1097,7 +1225,7 @@ Pick one. Past five in line, some may walk to Glasshouse.</p>
   <div id="tutorial" class="modal" role="dialog" aria-labelledby="ttitle" aria-hidden="true" inert>
     <div class="tcard modal-panel" tabindex="-1">
       <header class="modal-header"><div class="stepk" id="tstep">1 of 3</div><h3 id="ttitle">READ THE STREET</h3></header>
-      <div class="modal-body"><p id="tbody">Students arrive at <b>14:00</b> for matcha. Buy cups or cut the price — pick one. They walk once the line passes <b>5</b>.</p></div>
+      <div class="modal-body"><div id="tbody">Students arrive at <b>14:00</b> for matcha. Buy cups or cut the price — pick one. They walk once the line passes <b>5</b>.</div></div>
       <footer class="modal-footer">
         <div class="trow"><button id="tnext">Next →</button><button id="tskip" class="secondary">Skip — start the day</button></div>
         <button id="tclose" class="skip">skip tutorial (?skipTutorial to always skip)</button>
@@ -1107,20 +1235,39 @@ Pick one. Past five in line, some may walk to Glasshouse.</p>
 
   <div id="title" class="modal show">
     <div class="t-inner">
-      <div class="t-kicker">a day on the floor</div>
-      <h1>GRUNDS</h1>
-      <div class="t-sub">THE DISTRICT</div>
-      <p class="t-tag">A café to make your own. Five days to find your feet on the street.</p>
-      <p class="t-tag" style="font-size:11px; letter-spacing:.14em; opacity:.75; margin-top:-8px;">Ruth handles the orders. You make the calls.</p>
-      <div id="prompt-intro" hidden>
-        <div class="pi-line">type a stand — it becomes a world</div>
-        <input id="prompt-intro-input" type="text" maxlength="160" value="a tiny late-night ramen counter" autocomplete="off" spellcheck="false">
-        <div class="pi-links"><a href="#" id="prompt-intro-go">build it →</a><a href="#" id="prompt-intro-lite">lite mode</a></div>
+      <section class="t-copy">
+        <div class="t-kicker">a day on the floor</div>
+        <h1>GRUNDS</h1>
+        <div class="t-sub">THE DISTRICT</div>
+        <p class="t-tag">A café to make your own. Five days to find your feet on the street.</p>
+        <p class="t-tag t-ruth">Ruth handles the orders. You make the calls.</p>
+        <div id="prompt-intro" hidden>
+          <div class="pi-line">type a stand — it becomes a world</div>
+          <input id="prompt-intro-input" type="text" maxlength="160" value="a tiny late-night ramen counter" autocomplete="off" spellcheck="false">
+          <div class="pi-links"><a href="#" id="prompt-intro-go">build it →</a><a href="#" id="prompt-intro-lite">lite mode</a></div>
+        </div>
+        <p class="t-controls">drag to look · scroll to zoom<br>1 buy cups · 2 cut the price · space pause</p>
+      </section>
+      <section class="t-visual" aria-label="The café street at first light">
+        <figure class="t-postcard">
+          <img src="./assets/board/first-light.webp" alt="The miniature café row glowing at first light">
+          <span class="t-stamp">opening soon</span>
+          <figcaption>first light on the row</figcaption>
+        </figure>
+        <div id="boot-progress" class="indeterminate" aria-hidden="true">
+          <div class="boot-cup"><span></span><span></span><span></span></div>
+          <div class="boot-readout">
+            <div id="boot-line">reading the market…</div>
+            <div class="bootbar"><span id="bootfill"></span></div>
+          </div>
+        </div>
+      </section>
+      <div class="t-actions">
+        <div id="boot-status" class="sr-only" aria-live="polite">reading the market</div>
+        <button id="open" disabled>loading the street…</button>
+        <button id="resume" hidden type="button">resume day 1</button>
+        <p id="boot-note" class="t-controls" hidden></p>
       </div>
-      <button id="open" disabled>loading the street…</button>
-      <button id="resume" hidden type="button">resume day 1</button>
-      <p id="boot-note" class="t-controls" hidden></p>
-      <p class="t-controls">drag to look around · scroll or pinch to zoom<br>1 buy cups · 2 cut the price · space pause</p>
     </div>
   </div>
 

@@ -34,8 +34,12 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
   assert.ok(!html.includes('id="lic-optional"'), 'role and background are a visible choice, not a fold');
   assert.ok(html.includes('id="lic-bg-perk"'), 'the selected background echoes its perk');
   assert.ok(html.includes('<details id="lic-streets"'), 'street links are tucked away');
-  assert.ok(html.includes('the name on the lease · the name on the sign'), 'helper line');
-  assert.ok(html.includes('blank is fine — the district decides'), 'signing hint');
+  assert.ok(html.includes('lic-visual') && html.includes('lic-street-img') && html.includes('first-light.webp'),
+    'the licence leads with street artwork');
+  assert.ok(html.includes('lic-culture') && html.includes('coffee-cup.svg') && html.includes('coffee-beans.svg') && html.includes('croissant.svg'),
+    'coffee culture glyphs dress the licence');
+  assert.ok(!html.includes('the name on the lease · the name on the sign. blank is fine'), 'the old two-part helper is gone');
+  assert.ok(html.includes('blank is fine — the district decides'), 'signing hint stays concise');
   assert.ok(html.includes('SIGN THE WEEK →'), 'the sign button keeps its copy');
   assert.ok(html.includes('#lic-step.si-in'), 'si-in animation stays');
   assert.ok(/prefers-reduced-motion[^}]*#lic-step\.si-in[^}]*animation: none/.test(html),
@@ -56,6 +60,9 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
   assert.ok(main.includes('.onclick = signLicence'), 'the Sign button activates signLicence');
   assert.ok(main.includes('lic-more'), 'the optional fold opens when a city or street is prefilled');
   assert.ok(main.includes("nameEl.value = playerName || 'Sam'"), 'defaults stay filled');
+  assert.ok(main.includes('lic-visual-stand') && main.includes('standEl.oninput = paintVisualStand'),
+    'the street artwork answers the typed stand name');
+  assert.ok(main.includes('b.dataset.bg = g.id'), 'background cards carry their icon keys');
   const escBlock = main.slice(main.indexOf('onEscape:'), main.indexOf('onShortcut:'));
   assert.ok(!escBlock.includes('licence'), 'Escape stays inert on the licence');
   assert.ok(main.includes("const skipLicence = headless"), 'licence is headless-gated');

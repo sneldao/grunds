@@ -267,7 +267,8 @@ console.log('FOCUSABLES hidden/disabled/closed-details excluded');
     check(css.includes(rule), `stylesheet missing: ${rule}`);
   const src = read('web/js/modals.js');
   check(src.includes("'softintro'"), 'OWNED missing softintro');
-  check(html.includes('id="softintro"') && html.includes('id="softintro-dots"'), 'index.html missing #softintro');
+  check(html.includes('id="softintro"'), 'index.html missing #softintro');
+  check(!html.includes('id="softintro-dots"'), 'softintro is one card; dead progress dots should stay gone');
   check(!css.includes('38vh'), 'old 38vh drawer cap should be gone');
 }
 console.log('STRUCTURE six modals share panel/header/body/footer; CSS scroll+footer rules present (structural only — no geometry proof)');

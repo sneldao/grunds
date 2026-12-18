@@ -104,8 +104,25 @@ document.body.appendChild(renderer.domElement);
 function paintLoad(done, total) {
   const b = document.getElementById('open');
   if (!b || !b.disabled) return;
-  b.textContent = total ? `loading the street… ${done}/${total}` : 'loading the street…';
+  const fill = document.getElementById('bootfill');
+  const line = document.getElementById('boot-line');
+  const wrap = document.getElementById('boot-progress');
+  const pct = total ? Math.max(0, Math.min(1, done / total)) : 0;
+  paintLoad.pct = Math.max(paintLoad.pct || 0, pct);
+  if (wrap) wrap.classList.toggle('indeterminate', !total);
+  if (fill) fill.style.width = `${Math.round(paintLoad.pct * 100)}%`;
+  const stage = paintLoad.pct >= 1 ? 'the street is awake'
+    : paintLoad.pct >= 0.72 ? 'lighting the windows'
+    : paintLoad.pct >= 0.38 ? 'setting the tables'
+    : total ? 'warming the cups'
+    : 'reading the market';
+  if (line) line.textContent = total ? `${stage} · ${Math.round(paintLoad.pct * 100)}%` : `${stage}…`;
+  const status = document.getElementById('boot-status');
+  if (status && paintLoad.stage !== stage) status.textContent = stage;
+  paintLoad.stage = stage;
+  b.textContent = total ? 'preparing the street…' : 'loading the street…';
 }
+paintLoad.pct = 0;
 globalThis.__grundsLoadProgress = paintLoad;
 
 const world = buildWorld(scene, renderer, lite, { district: city ? cityDisplay(city.name) : undefined });
@@ -4863,8 +4880,6 @@ function showSoftIntro() {
   const wrap = $('softintro-step');
   const head = $('softintro-heading'), port = $('softintro-portrait');
   const line = $('softintro-line'), prim = $('softintro-primary'), skip = $('softintro-skip');
-  const dots = $('softintro-dots');
-  if (dots) [...dots.children].forEach((d, i) => d.classList.toggle('on', i === 0));
   head.textContent = standName;
   port.style.display = '';
   clearEl(port);
@@ -7106,6 +7121,7 @@ function loadSchedule(attempt = 0) {
     // fails, the loader's graceful fallback returns a placeholder so the user
     // still sees a floor — they just don't see it half-loaded.
     Promise.resolve(world.ready).then(() => {
+      paintLoad(1, 1);
       $('open').disabled = false;
       $('open').textContent = COPY.open;
       paintResume();
@@ -7152,6 +7168,12 @@ function showLicence() {
   const nameEl = $('lic-name'), standEl = $('lic-stand');
   if (nameEl) nameEl.value = playerName || 'Sam';
   if (standEl) standEl.value = standName || 'THE CORNER CUP';
+  const visualStand = $('lic-visual-stand');
+  const paintVisualStand = () => {
+    if (visualStand) visualStand.textContent = ((standEl?.value || '').trim() || 'THE CORNER CUP').toUpperCase();
+  };
+  if (standEl) standEl.oninput = paintVisualStand;
+  paintVisualStand();
   const roles = $('lic-roles');
   roles.textContent = '';
   LIC_ROLES.forEach((r, i) => {
@@ -7165,6 +7187,7 @@ function showLicence() {
   LIC_BGS.forEach((g, i) => {
     const b = document.createElement('button');
     b.textContent = g.label;
+    b.dataset.bg = g.id;
     b.className = i === licBg ? 'on' : '';
     b.onclick = () => { licBg = i; if (bgPerk) bgPerk.textContent = g.perk; [...bgs.children].forEach((c, j) => c.className = j === i ? 'on' : ''); };
     bgs.appendChild(b);
@@ -7297,7 +7320,18 @@ if ($('lic-sign')) $('lic-sign').onclick = signLicence;
 
 // ---- tutorial: 3 steps, then the floor runs. Headless + ?skipTutorial bypass it.
 const TUT_STEPS = [
-  { k: 'BEFORE YOU OPEN', t: 'THE LINE', b: `Students arrive at <b>14:00</b> for matcha. Making each cup to order takes <b>four times the bar work</b>. Buy ${ECON.batchUnits} cups for <b>${fmt(ECON.batchCost)}</b> (leftovers spoil) or cut the price to <b>${fmt(ECON.matchaDeal)}</b> — pick one. Some may walk once the line passes <b>5</b>.` },
+  { k: 'BEFORE YOU OPEN', t: 'THE LINE', b: `
+    <div class="tut-scene" aria-hidden="true">
+      <div class="tut-time"><span>quiet morning</span><b>14:00</b></div>
+      <div class="tut-shop"></div>
+      <div class="tut-queue"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <p class="tut-lede">Students arrive at <b>14:00</b> for matcha. Made-to-order cups take <b>four times the bar work</b> — choose one answer before they arrive.</p>
+    <div class="tut-choices">
+      <div class="tut-choice"><b>1 · buy ${ECON.batchUnits} cups</b>${fmt(ECON.batchCost)} now · faster at 14:00 · leftovers spoil</div>
+      <div class="tut-choice"><b>2 · sell at ${fmt(ECON.matchaDeal)}</b>they are more patient · each cup pays less</div>
+    </div>
+    <p class="tut-warning">Past five in line, some walk across the street.</p>` },
 ];
 function showTutStep(n) {
   tutStep = n;
