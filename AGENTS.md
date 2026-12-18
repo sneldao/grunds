@@ -751,6 +751,15 @@ Every path below is live for all users.
   as well as toast feedback. Stance persists across dawns in `prepareDay`
   and is saved in `capturePreDawn`/`applySavedWeek` (`staff.ruthStance`),
   reverting to steady only on a fresh campaign `reset()`.
+- **Dawn is the social-memory boundary**: `patrons.companionsToday` and
+  `rivalReactLog` are copied into `companionsYesterday`/`rivalReactYesterday`
+  before `patrons.reset()`, then cleared for the new day. The Brief reads only
+  the yesterday copies. Both sets ride the dawn save (`companions`,
+  `rival.reactions`) and are restored before `prepareDay` captures the dawn
+  again; campaign `reset()` clears both sides, including
+  `patrons.companionsToday`, so a new week cannot inherit the old room.
+  `replay-resume.mjs` pins this with fixtures because live `rivalReact` is
+  intentionally disabled in the headless sim harness.
 - **Table bussing**: sitters mark their table dirty on `_despawn`
   (`world.markTableDirty` → `t.dirty` + `t.dirtyGroup` mug, saucer, and crumb plate).
   `B` key / `#busbtn` → `busTables()` clears all, clink + toast. `world.dirtyCount()`

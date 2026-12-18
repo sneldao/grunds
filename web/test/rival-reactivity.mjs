@@ -20,6 +20,7 @@ function sliceAfter(needle, n) {
 test('rival-reactivity: state declared', () => {
   assert.match(main, /let\s+rivalReacted\s*=\s*\{\s*cut:\s*0\s*,\s*prep:\s*0\s*\}/);
   assert.match(main, /let\s+rivalReactLog\s*=\s*\[\]/);
+  assert.match(main, /let\s+rivalReactYesterday\s*=\s*\[\]/);
 });
 
 test('rival-reactivity: rivalReact function exists', () => {
@@ -65,11 +66,9 @@ test('rival-reactivity: doReprice hooks rivalReact("reprice")', () => {
   assert.match(slice, /rivalReact\(\s*['"]reprice['"]\s*\)/);
 });
 
-test('rival-reactivity: state reset on day-end', () => {
-  // The day-reset block at line ~2425 has many `let x = ...` style resets.
-  // Find a chunk that resets both rivalReacted and rivalReactLog together.
-  const m = main.match(/rushFast = false;[\s\S]{0,2000}?rivalReacted\s*=\s*\{\s*cut:\s*0\s*,\s*prep:\s*0\s*\};\s*rivalReactLog\s*=\s*\[\]/);
-  assert.ok(m, 'day-end reset of rivalReacted/rivalReactLog not found');
+test('rival-reactivity: dawn moves today\'s reactions into yesterday\'s memory', () => {
+  const m = main.match(/companionsYesterday\s*=\s*copyMemoryEntries\(patrons\.companionsToday\);[\s\S]{0,240}?rivalReactYesterday\s*=\s*copyMemoryEntries\(rivalReactLog\);[\s\S]{0,240}?rivalReacted\s*=\s*\{\s*cut:\s*0\s*,\s*prep:\s*0\s*\};[\s\S]{0,120}?rivalReactLog\s*=\s*\[\]/);
+  assert.ok(m, 'dawn transfer/reset of rival reactions not found');
 });
 
 test('rival-reactivity: state reset on campaign-reset', () => {
@@ -77,10 +76,18 @@ test('rival-reactivity: state reset on campaign-reset', () => {
   assert.ok(m, 'campaign-reset of rivalReacted/rivalReactLog not found');
 });
 
-test('rival-reactivity: rivalReactLog sliced into renderRivalLine', () => {
+test('rival-reactivity: yesterday\'s rivalReactLog sliced into renderRivalLine', () => {
   const fnStart = main.indexOf('function renderRivalLine');
   assert.ok(fnStart > -1);
   const slice = main.slice(fnStart, fnStart + 2000);
-  // actual code: `(rivalReactLog || []).slice(0, 3).map(...)`
-  assert.match(slice, /\(rivalReactLog\s*\|\|\s*\[\s*\]\)\s*\.\s*slice\(\s*0\s*,\s*3\s*\)/);
+  // actual code: `(rivalReactYesterday || []).slice(0, 3).map(...)`
+  assert.match(slice, /\(rivalReactYesterday\s*\|\|\s*\[\s*\]\)\s*\.\s*slice\(\s*0\s*,\s*3\s*\)/);
+});
+
+
+test('rival-reactivity: reactions ride the dawn save', () => {
+  assert.match(main, /reactions:\s*copyMemoryEntries\(rivalReactLog\)/);
+  assert.match(main, /rivalReactLog\s*=\s*copyMemoryEntries\(save\.rival\s*&&\s*save\.rival\.reactions\)/);
+  assert.match(main, /companions:\s*copyMemoryEntries\(patrons\.companionsToday\)/);
+  assert.match(main, /patrons\.companionsToday\s*=\s*copyMemoryEntries\(save\.companions\)/);
 });

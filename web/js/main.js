@@ -811,7 +811,11 @@ let apprenticeHiredToday = false, rivalStrategy = 'DEFAULT', dayMods = {};
 // counts how many times they pre-batched. rivalReactLog is the per-day timeline
 // the Brief can replay tomorrow if you want a longer arc.
 let rivalReacted = { cut: 0, prep: 0 };   // per-day counters
-let rivalReactLog = [];   // [{move, ts, msg}] — per-day
+let rivalReactLog = [];   // [{move, ts, msg}] — today only
+let rivalReactYesterday = [];   // the timeline the next Brief may remember
+const copyMemoryEntries = list => Array.isArray(list)
+  ? list.filter(e => e && typeof e === 'object').map(e => ({ ...e }))
+  : [];
 // Phase 4 — Sam's season: grudges accumulate all week (never reset
 // mid-campaign), the truce is offered once (day 3), the finale remembers.
 let samGrudge = { cuts: 0, preps: 0, snubs: 0 };
@@ -3935,7 +3939,7 @@ function renderRivalLine() {
   const stratPrice = strat ? fmt(strat.price) : '—';
   // PR-B2 — yesterday's reactivity log gets surfaced in today's brief so the
   // player sees Sam's moves being reactive, not just static.
-  const reacts = (rivalReactLog || []).slice(0, 3).map(e => `· ${e.msg}`).join('<br>');
+  const reacts = (rivalReactYesterday || []).slice(0, 3).map(e => `· ${e.msg}`).join('<br>');
   const reactLine = reacts ? `<br><span class="dim">yesterday across the street:<br>${reacts}</span>` : '';
   // Phase 4 — the season tally: Sam counts cuts, prep-days, and snubbed
   // handshakes across the whole week. The chalkboard keeps score.
@@ -4936,6 +4940,7 @@ function capturePreDawn(enteringDay) {
         _lastWalkoutDay: r._lastWalkoutDay, _lastOutcomeDay: r._lastOutcomeDay,
       })),
       walkins: (walkins.heads || []).map(h => ({ ...h })),
+      companions: copyMemoryEntries(patrons.companionsToday),
       lots: { lots: lotState.lots, house: lotState.house, pending: lotState.pending },
       awareness: demand.awareness, satisfaction: demand.satisfaction,
       returnees: demand.todayReturnees,
@@ -4944,6 +4949,7 @@ function capturePreDawn(enteringDay) {
       rival: {
         grudge: { ...samGrudge },
         prices: Object.fromEntries(Object.entries(CAMPAIGN.rivalStrategies).map(([k, s]) => [k, s.price])),
+        reactions: copyMemoryEntries(rivalReactLog),
       },
       campaign: { cRev, cCost, cOps, cBalked, cServed, cDef, cRivalServed, cRivalChoices, settledPaid, campaignDays, lastDayStats, lastHedge, tapePrev, idrisHeldSack },
       snubs: { ...snubs },
@@ -5036,6 +5042,9 @@ function applySavedWeek(save) {
   if (save.satisfaction != null) demand.satisfaction = save.satisfaction;
   if (save.returnees != null) demand.todayReturnees = save.returnees;
   shockPulledFlat = !!save.shockPulledFlat;
+  patrons.companionsToday = copyMemoryEntries(save.companions);
+  rivalReactLog = copyMemoryEntries(save.rival && save.rival.reactions);
+  rivalReactYesterday = [];
   if (save.rival) {
     if (save.rival.grudge) samGrudge = { cuts: 0, preps: 0, snubs: 0, ...save.rival.grudge };
     if (save.rival.prices) {
@@ -5165,7 +5174,10 @@ function prepareDay(d) {
   planDraft = { day: d, hedge: 'hold', staffing: 'work', marketing: {} };
   if (d === 1) kitPendingAtOpen = !district.grown;   // the kit is an event only if it grows during play
   coached = d !== 1;   // the lever hint only coaches day 1, once per campaign
-  companionsYesterday = patrons.companionsToday || [];
+  companionsYesterday = copyMemoryEntries(patrons.companionsToday);
+  rivalReactYesterday = copyMemoryEntries(rivalReactLog);
+  rivalReacted = { cut: 0, prep: 0 };
+  rivalReactLog = [];
   patrons.reset(); fx.reset(); street.reset();
   street.setTruce(samTruce && d === 5);
   greetedToday.clear();
@@ -6464,7 +6476,7 @@ function reset(coreOnly = false) {
   activeBeat = null; cashOnly = 0; cashOnlyToast = false; contractFeeExtra = 0; solicitorAt = 0; solicitorCharge = 140; cOps = 0;
   snubs = {}; patrons.snubs = snubs; offerPlan = { offerIdx: null, offerAt: null }; incidentPlan = []; incidentsFired = new Set();
   wifiOutage = null;
-  rivalReacted = { cut: 0, prep: 0 }; rivalReactLog = [];   // PR-B2 — reset reactive counters/log each day
+  rivalReacted = { cut: 0, prep: 0 }; rivalReactLog = []; rivalReactYesterday = [];   // PR-B2 — reset reactive counters/log with the campaign
   briefChoice = null; lastDayStats = null; planDraft = null; lastDayReceipt = null;
   greetedToday.clear();
   realizedHedgeSavings = 0; hedgedCups = 0;
@@ -6505,7 +6517,7 @@ function reset(coreOnly = false) {
   rulesTaught = new Map();
   demand.reset(); marketingSpend = 0;
   baristaCondition = 1.0; baristaHomeToday = false; baristaRested = false; baristaStaged = false; baristaCrisis = false;
-  apprenticeHiredToday = false; rivalStrategy = 'DEFAULT'; rivalReacted = { cut: 0, prep: 0 }; rivalReactLog = [];
+  apprenticeHiredToday = false; rivalStrategy = 'DEFAULT'; rivalReacted = { cut: 0, prep: 0 }; rivalReactLog = []; rivalReactYesterday = [];
   weekHire = 'ruth'; hireLocked = false; maintenanceBill = 0; tipsForgoneToday = 0;
   syncBarStaff('work');
   try { modals.closeAll(); } catch {}
@@ -6534,6 +6546,7 @@ function reset(coreOnly = false) {
   campaignDays = []; weekOpStart = null; staleByLotToday = {};   // Phase 6 — autopsy rewinds
   firstServed = firstWalked = firstServedToast = firstWalkedToast = 0;
   companionsYesterday = [];
+  patrons.companionsToday = [];
   if ($('pause')) $('pause').textContent = 'pause';
   if (coreOnly === true) return wasFinale;
   prepareDay(1);
@@ -8143,6 +8156,11 @@ function loop(now) {
   renderScale: () => ({ level: _prLevels[_prIdx], top: _prTop, ladder: _prLevels, lite: !!(lite || _liteSwitched) }),
   // Pillar 3 observability: the day's theatre-attention plan + the live window.
   theatre: () => ({ plan: theatrePlan, live: theatreAt(theatrePlan, dayMin), dayMin, awareness: demand.awareness }),
+  socialMemory: () => ({
+    companions: copyMemoryEntries(companionsYesterday),
+    rivalToday: copyMemoryEntries(rivalReactLog),
+    rivalYesterday: copyMemoryEntries(rivalReactYesterday),
+  }),
   tetherWifi,
   get wifiOutage() { return wifiOutage ? { ...wifiOutage, status: outageStatus(wifiOutage, dayMin) } : null; },
   states: () => patrons.patrons.reduce((m, p) => ((m[p.state] = (m[p.state] || 0) + 1), m), {}),
@@ -8236,7 +8254,7 @@ function loop(now) {
   get paused() { return paused; },
   ...(headless ? {
     playDemoMoment: now => playDemoMoment(now, momentActive),
-    testState: ({ baristaCondition: c, openingGuidance: og, curriculum: cu, curriculumIntroduced: ci, pace: pc, moments: mo, cupping: cp, softOpening: so, tutorial: tu, quietCarry: qc, loanCash: lc, closeTill: ct, priorPour: pp } = {}) => {
+    testState: ({ baristaCondition: c, openingGuidance: og, curriculum: cu, curriculumIntroduced: ci, pace: pc, moments: mo, cupping: cp, softOpening: so, tutorial: tu, quietCarry: qc, loanCash: lc, closeTill: ct, priorPour: pp, companions: comp, rivalReactions: rr } = {}) => {
     if (typeof c === 'number') baristaCondition = c;
     if (Number.isFinite(pp)) lastPour = pp;
     if (typeof qc === 'number') quietCarry = qc;
@@ -8254,6 +8272,8 @@ function loop(now) {
     if (ci === null) curriculumMemory = new Set();
     if (lc !== undefined) loanCashCap = lc === null ? null : lc;
     if (ct !== undefined) closeTillOverride = ct === null ? null : ct;
+    if (comp !== undefined) patrons.companionsToday = copyMemoryEntries(comp);
+    if (rr !== undefined) rivalReactLog = copyMemoryEntries(rr);
   } } : {}),
   get curriculum() {
     return {
