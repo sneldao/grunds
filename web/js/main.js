@@ -7324,18 +7324,7 @@ if ($('lic-sign')) $('lic-sign').onclick = signLicence;
 
 // ---- tutorial: 3 steps, then the floor runs. Headless + ?skipTutorial bypass it.
 const TUT_STEPS = [
-  { k: 'BEFORE YOU OPEN', t: 'THE LINE', b: `
-    <div class="tut-scene" aria-hidden="true">
-      <div class="tut-time"><span>quiet morning</span><b>14:00</b></div>
-      <div class="tut-shop"></div>
-      <div class="tut-queue"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    </div>
-    <p class="tut-lede">Students arrive at <b>14:00</b> for matcha. Made-to-order cups take <b>four times the bar work</b> — choose one answer before they arrive.</p>
-    <div class="tut-choices">
-      <div class="tut-choice"><b>1 · buy ${ECON.batchUnits} cups</b>${fmt(ECON.batchCost)} now · faster at 14:00 · leftovers spoil</div>
-      <div class="tut-choice"><b>2 · sell at ${fmt(ECON.matchaDeal)}</b>they are more patient · each cup pays less</div>
-    </div>
-    <p class="tut-warning">Past five in line, some walk across the street.</p>` },
+  { k: 'BEFORE YOU OPEN', t: 'THE LINE', b: `Students arrive at <b>14:00</b> for matcha. Making each cup to order takes <b>four times the bar work</b>. Buy ${ECON.batchUnits} cups for <b>${fmt(ECON.batchCost)}</b> (leftovers spoil) or cut the price to <b>${fmt(ECON.matchaDeal)}</b> — pick one. Some may walk once the line passes <b>5</b>.` },
 ];
 function showTutStep(n) {
   tutStep = n;

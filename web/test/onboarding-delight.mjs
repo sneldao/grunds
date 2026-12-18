@@ -1,6 +1,6 @@
 // Entry delight regression: loading is a visible ritual, not a dead button;
-// the licence is a street card rather than a bare form; the one tutorial card
-// shows the rush instead of burying it in a paragraph.
+// the licence is a street card rather than a bare form; the soft opening keeps
+// one visible decision instead of dead progress chrome.
 // Run: node web/test/onboarding-delight.mjs
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -44,24 +44,10 @@ const pfBlock = world.slice(world.indexOf('function placePF'), world.indexOf('W.
 assert.ok(pfBlock.includes('return trackLoad(p)'), 'Polyfork assets no longer stall the loading meter');
 console.log('ENTRY   street art · cup steam · truthful progress');
 
-// ---- tutorial visual ---------------------------------------------------------
-assert.ok(html.includes('.tut-scene') && html.includes('.tut-queue') && html.includes('.tut-choices'),
-  'tutorial visual styles exist');
-assert.ok(main.includes('class="tut-scene"') && main.includes('class="tut-queue"'),
-  'the tutorial paints the 14:00 queue');
-assert.ok(main.includes('class="tut-choice"><b>1 · buy') && main.includes('class="tut-choice"><b>2 · sell'),
-  'the two rush answers read as parallel cards');
-assert.ok(main.includes('Made-to-order cups take <b>four times the bar work</b>'),
-  'the lesson survives the condensation');
-assert.ok(main.includes('${fmt(ECON.batchCost)}') && main.includes('${fmt(ECON.matchaDeal)}'),
-  'tutorial prices still come from ECON');
-assert.ok(html.includes('<div id="tbody">'), 'the tutorial body can hold structured markup');
-console.log('TUTORIAL  visual rush · two choices · same economics');
-
 // ---- soft opening ------------------------------------------------------------
 assert.ok(!html.includes('softintro-dots'), 'the one-card soft opening does not promise a second step');
 assert.ok(main.includes("prim.textContent = 'Open the doors'"), 'the soft opening keeps one visible decision');
 assert.ok(main.includes("portraitCanvas('ruth', 'commuters', 72)"), 'Ruth is visibly present at the first opening');
 console.log('OPENING  Ruth portrait · one choice · no dead progress dots');
 
-console.log('\nPASS — onboarding delight: first paint, loading, and first lesson are visual');
+console.log('\nPASS — onboarding delight: first paint, loading, and opening are visual');

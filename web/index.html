@@ -728,26 +728,7 @@
   #tutorial .tcard { --modal-width: 460px; background: linear-gradient(176deg,#f6efe0,#e8dcc2); color: #2a241c; border-radius: 4px; box-shadow: 0 26px 70px rgba(0,0,0,.6); border-top: 4px double var(--brass); }
   #tutorial .stepk { font-size: var(--fs-1); letter-spacing: .35em; color: #7a5a2a; text-transform: uppercase; text-align: center; }
   #tutorial h3 { margin: 8px 0 10px; font-family: var(--serif); font-size: 22px; letter-spacing: .14em; text-align: center; }
-  #tbody { font-family: var(--serif); font-size: var(--modal-body-size); line-height: 1.65; }
   #tutorial p { font-family: var(--serif); font-size: var(--modal-body-size); line-height: 1.65; margin: 0 0 12px; }
-  .tut-scene { position: relative; height: 92px; margin: 2px 0 12px; overflow: hidden; border: 1px solid rgba(201,162,39,.32);
-    background: linear-gradient(to bottom, rgba(23,19,16,.88), rgba(23,19,16,.70)); color: var(--cream); }
-  .tut-time { position: absolute; left: 12px; right: 12px; top: 9px; display: flex; justify-content: space-between; align-items: center;
-    font-size: var(--fs-1); letter-spacing: .16em; text-transform: uppercase; color: rgba(239,230,211,.68); }
-  .tut-time b { color: var(--brass); font-size: var(--fs-3); letter-spacing: .08em; }
-  .tut-shop { position: absolute; left: 16px; bottom: 12px; width: 74px; height: 42px; background: var(--cream); border: 2px solid rgba(201,162,39,.75); }
-  .tut-shop::before { content: ""; position: absolute; left: -4px; right: -4px; top: -11px; height: 13px;
-    background: repeating-linear-gradient(90deg, var(--teal) 0 9px, var(--cream) 9px 18px); border: 1px solid rgba(201,162,39,.55); }
-  .tut-shop::after { content: ""; position: absolute; left: 11px; right: 11px; top: 12px; bottom: 8px; background: rgba(201,162,39,.34); }
-  .tut-queue { position: absolute; left: 108px; right: 14px; bottom: 15px; display: flex; align-items: flex-end; gap: 5px; }
-  .tut-queue i { width: 10px; height: 21px; border-radius: 5px 5px 2px 2px; background: var(--matcha); box-shadow: 0 1px 0 rgba(0,0,0,.2); }
-  .tut-queue i:nth-child(2n) { height: 17px; background: var(--brass); }
-  .tut-queue i:nth-child(5) { opacity: .72; } .tut-queue i:nth-child(6) { opacity: .48; } .tut-queue i:nth-child(7) { opacity: .28; }
-  .tut-lede { margin-bottom: 8px !important; }
-  .tut-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
-  .tut-choice { padding: 8px 10px; border-left: 3px solid var(--brass); background: rgba(201,162,39,.07); font-size: var(--fs-1); line-height: 1.45; }
-  .tut-choice b { display: block; font-size: var(--fs-2); margin-bottom: 2px; }
-  .tut-warning { border-top: 1px dashed rgba(42,36,28,.20); padding-top: 8px; color: #7a2a18; font-style: italic; }
   #tutorial .trow { display: flex; gap: 8px; margin-top: 16px; }
   #tutorial .trow button { flex: 1; }
   #tutorial .skip { display: block; margin: 14px auto 0; background: transparent; border-color: transparent; color: #7a5a2a; font-size: var(--fs-1); text-decoration: underline; }
@@ -799,7 +780,6 @@
     .lic-pills button { min-height: 44px; }
     .lic-bgs button { padding-left: 29px; }
     .lic-bgs button::before { left: 7px; width: 15px; height: 15px; }
-    .tut-choices { grid-template-columns: 1fr; }
     #levers { left: 10px; right: 10px; bottom: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: none; }
     #levers button { font-size: var(--fs-1); padding: 9px 10px; min-height: 44px; }
     #levers button[hidden] { display: none; }
@@ -1225,7 +1205,7 @@ Pick one. Past five in line, some may walk to Glasshouse.</p>
   <div id="tutorial" class="modal" role="dialog" aria-labelledby="ttitle" aria-hidden="true" inert>
     <div class="tcard modal-panel" tabindex="-1">
       <header class="modal-header"><div class="stepk" id="tstep">1 of 3</div><h3 id="ttitle">READ THE STREET</h3></header>
-      <div class="modal-body"><div id="tbody">Students arrive at <b>14:00</b> for matcha. Buy cups or cut the price — pick one. They walk once the line passes <b>5</b>.</div></div>
+      <div class="modal-body"><p id="tbody">Students arrive at <b>14:00</b> for matcha. Buy cups or cut the price — pick one. They walk once the line passes <b>5</b>.</p></div>
       <footer class="modal-footer">
         <div class="trow"><button id="tnext">Next →</button><button id="tskip" class="secondary">Skip — start the day</button></div>
         <button id="tclose" class="skip">skip tutorial (?skipTutorial to always skip)</button>
